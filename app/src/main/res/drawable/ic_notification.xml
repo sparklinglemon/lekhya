@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher's crescent moon (circle at (54,54) r22) cropped to fill the 24dp status bar icon. Android draws
+     it in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <group
+        android:translateX="-30"
+        android:translateY="-30">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M52.64,32.04 A22,22 0 1,0 75.12,60.15 A18,18 0 0,1 52.64,32.04 Z" />
+    </group>
+</vector>

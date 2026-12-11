@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Negative self-tests for the CI guards: each guard must pass on a known-good input and exit non-zero on a
+# crafted bad one. The guards' external tools (aapt2, dexdump, gradlew) are replaced by stand-ins that print
+# the fixture files in scripts/tests/fixtures, so no Android SDK or build is needed.
+#
+# Usage: scripts/tests/run.sh
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+scripts=$(dirname "$here")
+fx=$here/fixtures
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+# Fake SDK: build-tools/1/aapt2 and dexdump print $FX_* files whatever their arguments.
+mkdir -p "$work/sdk/build-tools/1"
+cat > "$work/sdk/build-tools/1/aapt2" <<'STUB'
+#!/bin/sh
+case "$2" in
+  permissions) cat "$FX_PERMISSIONS" ;;
+  xmltree) cat "$FX_XMLTREE" ;;
+esac
+STUB
+cat > "$work/sdk/build-tools/1/dexdump" <<'STUB'
+#!/bin/sh
+cat "$FX_DEXDUMP"
+STUB
+chmod +x "$work/sdk/build-tools/1/aapt2" "$work/sdk/build-tools/1/dexdump"
+export ANDROID_HOME=$work/sdk
+
+# check-dex.py insists on an APK with a classes.dex; its content is irrelevant to the stub.
+apk=$work/app.apk
+python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("classes.dex", "")' "$apk"
+
+expect() { # expect pass|fail <name> <command...>
+  local want=$1 name=$2
+  shift 2
+  "$@" > "$work/out" 2>&1
+  local code=$?
+  if { [ "$want" = pass ] && [ $code -eq 0 ]; } || { [ "$want" = fail ] && [ $code -ne 0 ]; }; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name (wanted $want, exit $code)"
+    cat "$work/out"
+    failures=$((failures + 1))
+  fi
+}
+
+manifest() { # manifest <permissions file> <xmltree file>
+  FX_PERMISSIONS=$1 FX_XMLTREE=$2 "$scripts/check-manifest.py" "$apk"
+}
+dex() { # dex <dexdump file>
+  FX_DEXDUMP=$1 "$scripts/check-dex.py" "$apk"
+}
+
+# --- check-manifest.py ---
+expect pass "manifest: good" manifest "$fx/permissions-good.txt" "$fx/xmltree-good.txt"
+
+cp "$fx/permissions-good.txt" "$work/p-internet.txt"
+echo "uses-permission: name='android.permission.INTERNET'" >> "$work/p-internet.txt"
+expect fail "manifest: INTERNET added" manifest "$work/p-internet.txt" "$fx/xmltree-good.txt"
+
+grep -v 'POST_NOTIFICATIONS' "$fx/permissions-good.txt" > "$work/p-dropped.txt"
+expect fail "manifest: permission dropped" manifest "$work/p-dropped.txt" "$fx/xmltree-good.txt"
+
+sed 's|^    A: package=.*|&\n    A: http://schemas.android.com/apk/res/android:sharedUserId(0x0101000b)="x.y" (Raw: "x.y")|' \
+  "$fx/xmltree-good.txt" > "$work/x-shared.txt"
+expect fail "manifest: sharedUserId added" manifest "$fx/permissions-good.txt" "$work/x-shared.txt"
+
+{
+  cat "$fx/xmltree-good.txt"
+  echo '      E: service (line=50)'
+  echo '        A: http://schemas.android.com/apk/res/android:name(0x01010003)="dev.sprklmn.lekhya.Sneaky" (Raw: "dev.sprklmn.lekhya.Sneaky")'
+  echo '        A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true'
+} > "$work/x-exported.txt"
+expect fail "manifest: new exported component" manifest "$fx/permissions-good.txt" "$work/x-exported.txt"
+
+grep -v 'BROADCAST_SMS' "$fx/xmltree-good.txt" > "$work/x-unguarded.txt"
+expect fail "manifest: exported component loses its guard" manifest "$fx/permissions-good.txt" "$work/x-unguarded.txt"
+
+sed 's/protectionLevel(0x01010009)=0x00000002/protectionLevel(0x01010009)=0x00000000/' \
+  "$fx/xmltree-good.txt" > "$work/x-protection.txt"
+expect fail "manifest: protection level dropped" manifest "$fx/permissions-good.txt" "$work/x-protection.txt"
+
+# --- check-dex.py ---
+expect pass "dex: good (library code may touch java/net)" dex "$fx/dexdump-good.txt"
+
+for ref in 'Ljava/net/URL;.openStream:()V' \
+           'Landroid/webkit/WebView;.loadUrl:(Ljava/lang/String;)V' \
+           'Ldalvik/system/DexClassLoader;.<init>:()V' \
+           'Landroid/net/Uri;.parse:(Ljava/lang/String;)Landroid/net/Uri;'; do
+  {
+    cat "$fx/dexdump-good.txt"
+    echo "Class #3            -"
+    echo "  Class descriptor  : 'Ldev/sprklmn/lekhya/Bad;'"
+    echo "      0000: invoke-static {v0}, $ref"
+  } > "$work/d-bad.txt"
+  expect fail "dex: Lekhya class references ${ref%%.*}" dex "$work/d-bad.txt"
+done
+
+{
+  cat "$fx/dexdump-good.txt"
+  echo "Class #3            -"
+  echo "  Class descriptor  : 'Lcom/example/tracker/Beacon;'"
+} > "$work/d-namespace.txt"
+expect fail "dex: new top-level namespace" dex "$work/d-namespace.txt"
+
+# --- check-dependencies.sh ---
+# The script cds to its parent directory and runs ./gradlew there, so run a copy of it in a scratch tree that
+# has a stand-in gradlew (prints $FX_TREE) and a baseline of its own.
+mkdir -p "$work/repo/scripts" "$work/repo/gradle"
+cp "$scripts/check-dependencies.sh" "$work/repo/scripts/"
+cat > "$work/repo/gradlew" <<'STUB'
+#!/bin/sh
+cat "$FX_TREE"
+STUB
+chmod +x "$work/repo/gradlew"
+cat > "$work/tree.txt" <<'TREE'
+releaseRuntimeClasspath - Runtime classpath of compilation 'release'.
++--- androidx.core:core-ktx:1.13.0
+|    \--- androidx.core:core:1.13.0 (*)
+\--- org.jetbrains.kotlin:kotlin-stdlib:1.9.0 -> 2.0.0
+TREE
+printf '%s\n' '# baseline' androidx.core:core-ktx:1.13.0 androidx.core:core:1.13.0 \
+  org.jetbrains.kotlin:kotlin-stdlib:2.0.0 > "$work/repo/gradle/release-runtime-dependencies.txt"
+deps() { FX_TREE=$1 "$work/repo/scripts/check-dependencies.sh"; }
+expect pass "dependencies: matches baseline" deps "$work/tree.txt"
+
+{ cat "$work/tree.txt"; echo '\--- com.squareup.okhttp3:okhttp:4.12.0'; } > "$work/tree-added.txt"
+expect fail "dependencies: module added" deps "$work/tree-added.txt"
+
+sed 's/ -> 2.0.0/ -> 2.0.1/' "$work/tree.txt" > "$work/tree-version.txt"
+expect fail "dependencies: version changed" deps "$work/tree-version.txt"
+
+grep -v 'core-ktx' "$work/tree.txt" > "$work/tree-removed.txt"
+expect fail "dependencies: module removed" deps "$work/tree-removed.txt"
+
+if [ $failures -ne 0 ]; then
+  echo "$failures self-test(s) failed." >&2
+  exit 1
+fi
+echo "All guard self-tests passed."

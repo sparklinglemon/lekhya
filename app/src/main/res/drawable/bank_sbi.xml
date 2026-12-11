@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- State Bank of India: a blue disc with a keyhole cut out, open at the bottom edge. One contour, so the keyhole
+     shows whatever is behind the mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FF1C8ED6" android:pathData="M13,22.954 A11,11 0 1,0 11,22.954 L11,14.828 A3,3 0 1,1 13,14.828 Z" />
+</vector>

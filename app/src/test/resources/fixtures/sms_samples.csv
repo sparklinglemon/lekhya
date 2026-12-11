@@ -1,0 +1,38 @@
+sender,body,expected_type,expected_amount,expected_account,expected_merchant,expected_ref,expected_payee_key
+AX-HDFCBK-S,"Rs.450.00 debited from A/c XX1234 on 02-10-26 to VPA swiggy@icici (UPI Ref 427512345678). Avl Bal Rs 12,340.50",DEBIT,450.00,1234,Swiggy,427512345678,vpa:swiggy@icici
+JD-ICICIT-S,"INR 2,499.00 spent on Credit Card XX5678 at AMAZON on 01-10-26. Avl Lmt INR 45,000",DEBIT,2499.00,5678,Amazon,,name:AMAZON
+VM-HDFCBK-S,"Your A/c XX1234 is credited with Rs 50,000.00 on 30-09-26 by NEFT. Ref UTR123456789",CREDIT,50000.00,1234,,123456789,
+AX-HDFCBK-S,"482913 is your OTP for txn of Rs 1,200 at Myntra",REJECTED:OTP,,,,,
+AX-HDFCBK-S,"Rs 3,000 will be debited from your a/c on 05-10-26 for SIP",REJECTED:FUTURE,,,,,
+AX-HDFCBK-S,"Payment of Rs 899 failed at Netflix",REJECTED:FAILED,,,,,
+AX-SBIUPI-S,"Dear SBI UPI User, APPLE MEDIA SERVICES has sent you a UPI Mandate collect request of Rs 999.00 (Frequency: Monthly). Approve or decline in your UPI app. If not initiated by you, decline the request. -SBI",REJECTED:REQUEST,,,,,
+AX-SBIUPI-S,"Dear SBI UPI User, you have received a UPI Mandate collect request from Apple Services for Rs.999.00. Open BHIM SBI Pay or YONO to approve. -SBI",REJECTED:REQUEST,,,,,
+AX-SBIUPI-S,"Dear SBI UPI User, UPI Mandate collect request from APPLE for Rs 999.00 is pending. On approval Rs 999.00 shall be debited from A/c X1234 as per the mandate. -SBI",REJECTED:REQUEST,,,,,
+AX-SBIUPI-S,"UPI Mandate collect request from APPLE for Rs 999.00. Amount will be debited from A/c X1234 on approval. -SBI",REJECTED:FUTURE,,,,,
+AX-SBIUPI-S,"Dear SBI UPI User, UPI Mandate collect request from APPLE MEDIA SERVICES for Rs 999.00 is pending for your approval. -SBI",REJECTED:NO_DIRECTION,,,,,
+AX-SBIINB-S,"Dear Customer, Your APPLE MEDIA SERVICES e-mandate (SI0000000001) payment for Rs. 999.00 is due on 05/10/2026 and will be processed through SBI Debit Card ending 1234.",REJECTED:BILL_REMINDER,,,,,
+AD-AIRBIL-S,"Dear Customer, your bill for Airtel mobile 98XXXXXX10 is Rs 649.56, due date 11-10-2026. Pay on Airtel Thanks app: i.airtel.in/pay . Please ignore if already paid.",REJECTED:BILL_NOTICE,,,,,
+AD-AIRBIL-S,"Your bill for Airtel mobile 98XXXXXX10 of Rs 649.56 has been generated. Pay by 11-Oct-26 to avoid late fee. Ignore if paid.",REJECTED:BILL_NOTICE,,,,,
+AD-AIRBIL-S,"Dear Customer, bill for your Airtel mobile 98XXXXXX10 of Rs 649.56 is due on 11-10-2026. Pay on Airtel Thanks app.",REJECTED:BILL_REMINDER,,,,,
+AD-AIRBIL-S,"Your bill for Airtel mobile 98XXXXXX10 of Rs 649.56 has been generated, due by 11-10-26. View bill: i.airtel.in/bill",REJECTED:NO_DIRECTION,,,,,
+AD-AIRBIL-S,"Thank you! Payment of Rs 649.56 for Airtel mobile 98XXXXXX10 has been received on 08-10-26. Txn ID 1234567890.",REJECTED:NOT_COMPLETED,,,,,
+AD-AIRBIL-S,"Payment of Rs 649.56 received for Airtel mobile 98XXXXXX10. Thank you for choosing Airtel.",REJECTED:NOT_COMPLETED,,,,,
+AX-HDFCBK-S,"EMI of Rs 4,500 for loan A/c XX1234 will be presented on 05-10-26. Please ignore if already paid.",REJECTED:BILL_NOTICE,,,,,
+AX-HDFCBK-S,"Total amt due Rs 5,000 on HDFC Bank Card XX5678; pay by 10-10-26. Ignore if paid.",REJECTED:BILL_NOTICE,,,,,
+AX-SBIUPI-S,"Your UPI Mandate for Rs 999.00 to APPLE has been revoked successfully. Amount will not be debited from A/c X1234. -SBI",REJECTED:MANDATE,,,,,
+AX-HDFCBK-S,"UPI AutoPay: Rs 999.00 to be debited from A/c XX1234 on 05-10-26 towards APPLE MEDIA SERVICES. UMN 8a1b2c3d@hdfcbank",REJECTED:MANDATE,,,,,
+AX-ICICIB-S,"Payment request of Rs 1,500 sent to you by xyz@ybl on ICICI Bank UPI. Pay only if you know the requester.",REJECTED:REQUEST,,,,,
+VM-SBIUPI,"Dear UPI user A/C X1234 debited by 150.0 on date 05Mar24 trf to SWIGGY Refno 406512345678. If not u? call 1800111109. -SBI",DEBIT,150.00,1234,Swiggy,406512345678,name:SWIGGY
+AX-SBIUPI-S,"Dear UPI user A/C X1234 debited by 999.0 on date 05Oct26 trf to APPLE MEDIA SERV Refno 527812345678. If not u? call 1800111109. -SBI",DEBIT,999.00,1234,Apple Media Serv,527812345678,name:APPLE MEDIA SERV
+AX-SBIUPI-S,"Rs.999.00 debited from A/c XX1234 on 05-10-26 towards UPI Mandate (AutoPay) to APPLE MEDIA SERVICES. UPI Ref 527812345678. -SBI",DEBIT,999.00,1234,Apple Media Services,527812345678,name:APPLE MEDIA SERVICES
+AX-SBICRD-S,"Rs.999.00 spent on your SBI Credit Card ending 1234 at APPLE.COM/BILL on 05/10/26. Not you? Call 18001801290.",DEBIT,999.00,1234,Apple.com/bill,,name:APPLE.COM/BILL
+VM-PAYTMB-S,"Paid Rs.120.00 to Chai Point from Paytm Wallet. Txn ID 12345678901.",DEBIT,120.00,,Chai Point,12345678901,name:CHAI POINT
+AX-HDFCBK-S,"Rs. 500.00 has been successfully debited from your A/c XX1234 on 02-10-26 towards UPI Ref 427512345678.",DEBIT,500.00,1234,,427512345678,
+AX-CANBNK-S,"Your A/c XX1234 is debited for Rs 500.00 on 02-10-26. UPI Ref 427512345678.",DEBIT,500.00,1234,,427512345678,
+AX-AXISBK-S,"A/c XX1234 debited with INR 500.00 on 02-10-26 at AMAZON. Ref 427512345678.",DEBIT,500.00,1234,Amazon,427512345678,name:AMAZON
+AX-PNBSMS-S,"Debited from A/c XX1234 for Rs 500.00 on 02-10-26. UPI Ref 427512345678.",DEBIT,500.00,1234,,427512345678,
+AX-ICICIB-S,"Thank you for using your Card XX5678 for a purchase of Rs 1,000.00 at FLIPKART on 02-10-26.",DEBIT,1000.00,5678,Flipkart,,name:FLIPKART
+AX-BOIIND-S,"Your A/c XX1234 is debited on 02-10-26 for Rs 500.00. UPI Ref 427512345678.",DEBIT,500.00,1234,,427512345678,
+AX-SBIUPI-S,"Dear UPI user A/C X1234 credited by Rs500 on 02Oct26 from ramesh@okaxis. Ref 427512345678. -SBI",CREDIT,500.00,1234,Ramesh,427512345678,vpa:ramesh@okaxis
+AX-HDFCBK-S,"You have received a payment of Rs 500.00 in A/c XX1234 from RAMESH KUMAR on 02-10-26.",CREDIT,500.00,1234,Ramesh Kumar,,name:RAMESH KUMAR
+AX-KOTAKB-S,"Sent Rs.500.00 from Kotak Bank AC X1234 to swiggy@icici on 02-10-26. UPI Ref 427512345678.",DEBIT,500.00,1234,Swiggy,427512345678,vpa:swiggy@icici

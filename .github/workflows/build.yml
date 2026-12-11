@@ -1,0 +1,285 @@
+name: Build
+
+# Every push and pull request runs the unit tests, builds the debug APK and an unsigned release APK, and checks
+# the release APK: its permissions and exported components, Lekhya's own code, and its libraries (see the
+# scripts/check-* headers). A v* tag also builds the release APK signed with the release key, runs the same
+# checks on it and publishes it as a GitHub release (the release job).
+#
+# Releases live in this workflow on purpose: versionCode is this workflow's run_number, so a release is
+# always newer than every build before it and installs as an update. A separate workflow would restart at
+# run 1 and Android would refuse the update.
+#
+# Every action is pinned to a full commit SHA, with its release tag in a comment, so a moved tag cannot change
+# what runs. To update one, look up the new tag's commit (git ls-remote https://github.com/OWNER/REPO
+# refs/tags/vX.Y.Z) and replace both. The Android SDK comes from the runner's own sdkmanager, not a
+# third-party action.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails unless gradle/wrapper/gradle-wrapper.jar is the jar of an official Gradle release.
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # The runner image doesn't ship API 37. Versions must match the build: compileSdk 37 in
+      # app/build.gradle.kts, and build-tools 36.0.0 is AGP 9.4.1's default.
+      - name: Install Android SDK packages
+        run: scripts/install-android-sdk.sh
+
+      # The release APK is built unsigned here; the checks below run on it because it is what ships.
+      - name: Unit tests, debug and release APKs
+        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease
+
+      # Lekhya must never be able to reach the network or hand data to another app, whatever a library declares.
+      - name: Self-test the guards below (each must fail on a crafted bad input)
+        run: scripts/tests/run.sh
+
+      - name: Check the release APK's permissions and exported components
+        run: scripts/check-manifest.py app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Check Lekhya's own code uses no network or code-loading API
+        run: scripts/check-dex.py app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Check the release dependencies match the baseline
+        run: scripts/check-dependencies.sh
+
+      # The build exports each Room schema version to app/schemas; the committed ones are the baseline for
+      # the next migration. A missing one is printed so it can be committed.
+      - name: Check Room schemas are committed
+        run: |
+          missing=$(git ls-files --others --modified --exclude-standard -- app/schemas)
+          if [ -n "$missing" ]; then
+            for f in $missing; do echo "--- $f"; cat "$f"; echo; done
+            echo "::error::Room schema not committed: $missing"
+            exit 1
+          fi
+
+      # These downloads are for debugging. Actions storage quota can block uploads after all checks pass.
+      - name: Upload debug APK
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lekhya-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          # The private repository's artifact storage is small; a week is enough to fetch a run's APK.
+          retention-days: 7
+
+      - name: Upload test and accuracy reports
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/sms-accuracy/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Builds the release APK signed with the release key and publishes it. Only this job sees the signing
+  # secrets or can write to the repository. Tags containing '-' (v1.2.0-rc1) are published as pre-releases.
+  # It uses no Gradle cache and no build cache, so the signed APK is built only from this commit and the
+  # dependencies gradle/verification-metadata.xml pins, never from files an earlier run left behind.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+
+    steps:
+      # The tag is read through env and checked against a strict pattern before it is used anywhere.
+      - name: Release version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Release tag '$TAG' must look like v1.2.3 (optionally v1.2.3-rc1)."
+            exit 1
+          fi
+          echo "VERSION_NAME=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Check release signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. A release must be signed with the release key; run scripts/create-release-key.sh --set-secrets (see README). Nothing was published."
+            exit 1
+          fi
+
+      - name: Check versionCode is higher than the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Android only installs an update when its versionCode is higher than the installed one.
+          previous_tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -z "$previous_tag" ]; then
+            echo "No earlier release: nothing to compare against."
+            echo "FIRST_RELEASE=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if ! gh release download "$previous_tag" --pattern output-metadata.json --dir "$RUNNER_TEMP/previous"; then
+            echo "::error::Release $previous_tag has no output-metadata.json, so its versionCode is unknown."
+            exit 1
+          fi
+          # Kept for the release notes: a release under a different package id installs as a new app.
+          echo "PREVIOUS_APP_ID=$(jq -r '.applicationId // empty' "$RUNNER_TEMP/previous/output-metadata.json")" >> "$GITHUB_ENV"
+          previous_code=$(jq '.elements[0].versionCode' "$RUNNER_TEMP/previous/output-metadata.json")
+          echo "Last release $previous_tag has versionCode $previous_code; this build has $VERSION_CODE."
+          if [ "$VERSION_CODE" -le "$previous_code" ]; then
+            echo "::error::versionCode $VERSION_CODE is not higher than $previous_code from $previous_tag, so it would not install as an update."
+            exit 1
+          fi
+
+      # Full history, so the next step can see main. The token is not kept in the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only a commit that is on main may be released, so a tag on an unreviewed branch publishes nothing.
+      - name: Check the tagged commit is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$TAG points at $(git rev-parse HEAD), which is not on main. Releases are cut from main only. Nothing was published."
+            exit 1
+          fi
+
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: scripts/install-android-sdk.sh
+
+      # Kept in RUNNER_TEMP, outside the checkout, so it can never end up in an artifact or commit.
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      # requireReleaseKey makes Gradle fail rather than build an unsigned APK.
+      - name: Build release APK
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew --no-build-cache assembleRelease -PrequireReleaseKey=true
+
+      - name: Remove release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      # The certificate is public; printing it lets the owner confirm every release shares one key.
+      - name: Verify APK signature
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$apk" ]; then
+            echo "::error::$apk is missing (an unsigned build is named app-release-unsigned.apk). Not publishing."
+            exit 1
+          fi
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
+          "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::The APK is signed with the Android debug key. Not publishing it."
+            exit 1
+          fi
+
+      - name: Self-test the guards below (each must fail on a crafted bad input)
+        run: scripts/tests/run.sh
+
+      - name: Check the release APK's permissions and exported components
+        run: scripts/check-manifest.py app/build/outputs/apk/release/app-release.apk
+
+      - name: Check Lekhya's own code uses no network or code-loading API
+        run: scripts/check-dex.py app/build/outputs/apk/release/app-release.apk
+
+      - name: Check the release dependencies match the baseline
+        run: scripts/check-dependencies.sh --no-build-cache
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          out=app/build/outputs/apk/release
+          cp "$out/app-release.apk" "lekhya-$TAG.apk"
+          sha256=$(sha256sum "lekhya-$TAG.apk" | cut -d' ' -f1)
+          app_id=$(jq -r '.applicationId' "$out/output-metadata.json")
+          {
+            if [ "${FIRST_RELEASE:-}" = true ]; then
+              echo "Lekhya ${TAG#v} (versionCode $VERSION_CODE). The first release."
+            elif [ -n "${PREVIOUS_APP_ID:-}" ] && [ "$PREVIOUS_APP_ID" != "$app_id" ]; then
+              echo "Lekhya ${TAG#v} (versionCode $VERSION_CODE). The package id changed from $PREVIOUS_APP_ID to $app_id,"
+              echo "so this installs as a new app alongside the old app, not as an update. It scans the SMS inbox"
+              echo "again on first open; once it has, uninstall the old app."
+            else
+              echo "Lekhya ${TAG#v} (versionCode $VERSION_CODE). Installs as an update over earlier releases."
+            fi
+            echo
+            echo "Install: download lekhya-$TAG.apk on the phone and open it. If the SMS permission switch is"
+            echo "greyed out, open App info, tap ⋮ and choose \"Allow restricted settings\" (see README)."
+            echo
+            echo 'Signing certificate:'
+            echo '```'
+            cat "$RUNNER_TEMP/certs.txt"
+            echo '```'
+            echo
+            echo "SHA-256 of lekhya-$TAG.apk: \`$sha256\`"
+            echo
+            echo "To check that this APK was built from the source at $TAG, rebuild it with versionCode $VERSION_CODE"
+            echo "and compare the two (README, \"Checking a release against its source\")."
+          } > notes.md
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" "lekhya-$TAG.apk" "$out/output-metadata.json" \
+            --verify-tag --title "Lekhya ${TAG#v}" --notes-file notes.md $prerelease

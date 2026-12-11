@@ -1,0 +1,6 @@
+package: dev.sprklmn.lekhya
+uses-permission: name='android.permission.READ_SMS'
+uses-permission: name='android.permission.RECEIVE_SMS'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+permission: dev.sprklmn.lekhya.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+uses-permission: name='dev.sprklmn.lekhya.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'

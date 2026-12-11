@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "space grotesk",
+        "createdAt": "2026-12-10T10:52:33.316Z",
+        "reason": "agent: incumbent bundled amount font in Theme.kt, recorded in DESIGN.md"
+      }
+    ]
+  }
+}

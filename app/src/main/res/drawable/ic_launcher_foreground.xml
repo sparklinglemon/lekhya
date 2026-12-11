@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A crescent moon on the 108dp adaptive-icon canvas: a circle at (54,54) r22 minus one at (64,46) r18. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F5E6A8"
+        android:pathData="M52.64,32.04 A22,22 0 1,0 75.12,60.15 A18,18 0 0,1 52.64,32.04 Z" />
+</vector>

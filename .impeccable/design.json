@@ -1,0 +1,406 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T00:00:00Z",
+  "title": "Design System: Lekhya",
+  "extensions": {
+    "colorMeta": {
+      "moonlight-lavender": {
+        "role": "primary",
+        "displayName": "Moonlight Lavender",
+        "canonical": "#BCC2FF",
+        "tonalRamp": [
+          "#12142E",
+          "#1F2033",
+          "#2E3270",
+          "#3F4AA8",
+          "#6A73D6",
+          "#939BF0",
+          "#BCC2FF",
+          "#E4E6FF"
+        ]
+      },
+      "on-lavender": {
+        "role": "primary",
+        "displayName": "On-Lavender Ink",
+        "canonical": "#12142E"
+      },
+      "lavender-wash": {
+        "role": "primary",
+        "displayName": "Lavender Wash",
+        "canonical": "#1D1E2B"
+      },
+      "on-lavender-wash": {
+        "role": "primary",
+        "displayName": "On-Lavender Wash",
+        "canonical": "#D6D9FF"
+      },
+      "lavender-tile": {
+        "role": "primary",
+        "displayName": "Lavender Tile",
+        "canonical": "#1F2033"
+      },
+      "money-in-green": {
+        "role": "secondary",
+        "displayName": "Money-In Green",
+        "canonical": "#81C784",
+        "tonalRamp": [
+          "#0F2A12",
+          "#1B4220",
+          "#2C6332",
+          "#43A047",
+          "#66BB6A",
+          "#81C784",
+          "#A5D6A7",
+          "#DCF0DD"
+        ]
+      },
+      "error-rose": {
+        "role": "tertiary",
+        "displayName": "Error Rose",
+        "canonical": "#FFB4AB",
+        "tonalRamp": [
+          "#410002",
+          "#690005",
+          "#93000A",
+          "#BA1A1A",
+          "#DE3730",
+          "#FF897D",
+          "#FFB4AB",
+          "#FFEDEA"
+        ]
+      },
+      "night-page": {
+        "role": "neutral",
+        "displayName": "Night Page",
+        "canonical": "#0C0C0F",
+        "tonalRamp": [
+          "#0C0C0F",
+          "#111114",
+          "#16161B",
+          "#1B1B21",
+          "#26262E",
+          "#33333D",
+          "#5C5C68",
+          "#A4A4B0"
+        ]
+      },
+      "night-panel": {
+        "role": "neutral",
+        "displayName": "Night Panel",
+        "canonical": "#16161B"
+      },
+      "night-raised": {
+        "role": "neutral",
+        "displayName": "Night Raised",
+        "canonical": "#1B1B21"
+      },
+      "night-raised-2": {
+        "role": "neutral",
+        "displayName": "Night Raised 2",
+        "canonical": "#26262E"
+      },
+      "night-field": {
+        "role": "neutral",
+        "displayName": "Night Field",
+        "canonical": "#111114"
+      },
+      "line-divider": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "canonical": "#1F1F26"
+      },
+      "line-border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#24242C"
+      },
+      "line-outline": {
+        "role": "neutral",
+        "displayName": "Outline",
+        "canonical": "#2C2C35"
+      },
+      "line-outline-strong": {
+        "role": "neutral",
+        "displayName": "Outline Strong",
+        "canonical": "#33333D"
+      },
+      "line-dashed": {
+        "role": "neutral",
+        "displayName": "Dashed",
+        "canonical": "#3A3A46"
+      },
+      "line-chevron": {
+        "role": "neutral",
+        "displayName": "Chevron",
+        "canonical": "#4A4A55"
+      },
+      "line-dim": {
+        "role": "neutral",
+        "displayName": "Dim",
+        "canonical": "#5C5C68"
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "Text Primary",
+        "canonical": "#F4F4F6",
+        "tonalRamp": [
+          "#6C6C78",
+          "#858591",
+          "#A4A4B0",
+          "#C9C9D3",
+          "#E9E9F0",
+          "#F4F4F6"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Text Secondary",
+        "canonical": "#C9C9D3"
+      },
+      "text-tertiary": {
+        "role": "neutral",
+        "displayName": "Text Tertiary",
+        "canonical": "#A4A4B0"
+      },
+      "text-quaternary": {
+        "role": "neutral",
+        "displayName": "Text Quaternary",
+        "canonical": "#858591"
+      },
+      "text-off": {
+        "role": "neutral",
+        "displayName": "Text Off",
+        "canonical": "#6C6C78"
+      },
+      "snack-light": {
+        "role": "neutral",
+        "displayName": "Snack Light",
+        "canonical": "#E9E9F0"
+      },
+      "on-snack": {
+        "role": "neutral",
+        "displayName": "On-Snack Ink",
+        "canonical": "#16161B"
+      },
+      "snack-action-indigo": {
+        "role": "primary",
+        "displayName": "Snack Action Indigo",
+        "canonical": "#3F4AA8"
+      }
+    },
+    "typographyMeta": {
+      "display-large": {
+        "displayName": "Display Large",
+        "purpose": "The month's headline total on Home."
+      },
+      "display-medium": {
+        "displayName": "Display Medium",
+        "purpose": "Hero totals on group and refund pages."
+      },
+      "display-small": {
+        "displayName": "Display Small",
+        "purpose": "Secondary totals."
+      },
+      "amount-card": {
+        "displayName": "Card Amount",
+        "purpose": "The amount on payment and group cards."
+      },
+      "title-medium": {
+        "displayName": "Title Medium",
+        "purpose": "Top bar titles."
+      },
+      "body-large": {
+        "displayName": "Body Large",
+        "purpose": "Row labels and payees."
+      },
+      "body-medium": {
+        "displayName": "Body Medium",
+        "purpose": "Supporting text."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Captions and dates."
+      },
+      "label-large": {
+        "displayName": "Label Large",
+        "purpose": "Buttons and tabs."
+      },
+      "label-medium": {
+        "displayName": "Label Medium",
+        "purpose": "Chips and pills."
+      },
+      "label-small": {
+        "displayName": "Section Label",
+        "purpose": "Uppercase section labels over panels."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "tab-crossfade",
+        "value": "fadeIn 180ms, fadeOut 120ms",
+        "purpose": "Switching between the Home and Transactions tabs."
+      },
+      {
+        "name": "page-push",
+        "value": "slideIn 1/8 width 260ms + fadeIn 220ms; slideOut 1/12 width 220ms + fadeOut 160ms",
+        "purpose": "Opening and closing a detail page; reversed for Back."
+      },
+      {
+        "name": "predictive-back",
+        "value": "seekable transition driven by back progress",
+        "purpose": "The system Back gesture previews the previous screen."
+      },
+      {
+        "name": "state-glide",
+        "value": "animateColorAsState default spring",
+        "purpose": "Chip, pill, tab and card selection colour changes."
+      },
+      {
+        "name": "haptics",
+        "value": "LongPress on card long-press; ToggleOn/ToggleOff on switches; Confirm on change snackbars; Reject on refusal snackbars",
+        "purpose": "Subtle tactile confirmation; plain taps stay silent."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent-large",
+      "description": "The one main action on a screen or sheet.",
+      "html": "<button class=\"ds-btn-accent\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add payment</button>",
+      "css": ".ds-btn-accent { display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 18px; border: none; border-radius: 999px; background: #BCC2FF; color: #12142E; font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 14px; cursor: pointer; transition: filter 0.15s; } .ds-btn-accent:hover { filter: brightness(1.06); } .ds-btn-accent:active { filter: brightness(0.92); } .ds-btn-accent:focus-visible { outline: 2px solid #D6D9FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Raised Button",
+      "kind": "button",
+      "refersTo": "button-raised",
+      "description": "Secondary action.",
+      "html": "<button class=\"ds-btn-raised\">Edit</button>",
+      "css": ".ds-btn-raised { height: 32px; padding: 0 12px; border: none; border-radius: 999px; background: #26262E; color: #F4F4F6; font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 13px; cursor: pointer; transition: background 0.15s; } .ds-btn-raised:hover { background: #2C2C35; } .ds-btn-raised:focus-visible { outline: 2px solid #BCC2FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Dashed Add Button",
+      "kind": "button",
+      "refersTo": "button-dashed-add",
+      "description": "Creates something new: a group, a category.",
+      "html": "<button class=\"ds-btn-dashed\">New group</button>",
+      "css": ".ds-btn-dashed { height: 32px; padding: 0 12px; border: 1.5px dashed #3A3A46; border-radius: 999px; background: transparent; color: #BCC2FF; font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 13px; cursor: pointer; transition: border-color 0.15s; } .ds-btn-dashed:hover { border-color: #5C5C68; } .ds-btn-dashed:focus-visible { outline: 2px solid #BCC2FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "filter-chip",
+      "description": "Lavender when on, outlined when off.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\">Spent</button><button class=\"ds-chip\">Money in</button><button class=\"ds-chip\">Food</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; background: #0C0C0F; padding: 12px; } .ds-chip { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #33333D; background: transparent; color: #C9C9D3; font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 13px; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; } .ds-chip:hover { border-color: #5C5C68; } .ds-chip-on { background: #BCC2FF; border-color: #BCC2FF; color: #12142E; } .ds-chip:focus-visible { outline: 2px solid #BCC2FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Payment Card",
+      "kind": "card",
+      "refersTo": "payment-card",
+      "description": "One payment: payee and date, the amount, a category pill, and a dashed description tab.",
+      "html": "<div class=\"ds-pay-wrap\"><div class=\"ds-pay\"><div class=\"ds-pay-top\"><span class=\"ds-bank\">H</span><span class=\"ds-payee\">Swiggy</span><span class=\"ds-date\">12 Dec</span></div><div class=\"ds-pay-bottom\"><div><div class=\"ds-amount\">₹482</div><div class=\"ds-note\">UPI · Ref 4321</div></div><span class=\"ds-cat\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#E57373\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 5s1 4 3 4v9\"/></svg>Food & dining</span></div></div><div class=\"ds-tab\">Dinner with Asha</div></div>",
+      "css": ".ds-pay-wrap { background: #0C0C0F; padding: 16px; font-family: 'DM Sans', sans-serif; } .ds-pay { position: relative; z-index: 1; background: #16161B; border: 1px solid #24242C; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; transition: background 0.2s, border-color 0.2s; } .ds-pay:hover { background: #1B1B21; } .ds-pay:focus-visible { outline: 2px solid #BCC2FF; } .ds-pay-top { display: flex; align-items: center; gap: 8px; } .ds-bank { width: 18px; height: 18px; border-radius: 50%; background: #004C8F; color: #fff; font-size: 10px; font-weight: 600; display: grid; place-items: center; } .ds-payee { flex: 1; color: #A4A4B0; font-size: 14.5px; font-weight: 500; } .ds-date { color: #858591; font-size: 12px; font-variant-numeric: tabular-nums; } .ds-pay-bottom { display: flex; align-items: flex-end; gap: 12px; justify-content: space-between; } .ds-amount { font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 22px; line-height: 26px; letter-spacing: -0.4px; color: #F4F4F6; font-variant-numeric: tabular-nums; } .ds-note { color: #858591; font-size: 11.5px; } .ds-cat { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 1px solid #2C2C35; border-radius: 999px; color: #C9C9D3; font-size: 12px; font-weight: 500; } .ds-tab { margin: -10px 10px 0; padding: 16px 12px 8px; border: 1.5px dashed #3A3A46; border-top: none; border-radius: 0 0 14px 14px; color: #A4A4B0; font-size: 12.5px; }"
+    },
+    {
+      "name": "Bottom Navigation",
+      "kind": "nav",
+      "refersTo": "nav-tray",
+      "description": "A centred pill tray with two tabs; the active tab is a lavender pill.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-nav-tray\"><button class=\"ds-nav-tab ds-nav-on\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\"><path d=\"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg>Home</button><button class=\"ds-nav-tab\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6\"/></svg>Transactions</button></div></nav>",
+      "css": ".ds-nav { background: #0C0C0F; border-top: 1px solid #1B1B21; height: 76px; display: grid; place-items: center; font-family: 'DM Sans', sans-serif; } .ds-nav-tray { display: flex; gap: 2px; padding: 5px; background: #1B1B21; border: 1px solid #26262E; border-radius: 28px; } .ds-nav-tab { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 18px 0 14px; border: none; border-radius: 22px; background: transparent; color: #A4A4B0; font-weight: 600; font-size: 14px; cursor: pointer; transition: background 0.2s, color 0.2s; } .ds-nav-tab:hover { color: #F4F4F6; } .ds-nav-on { background: #BCC2FF; color: #12142E; } .ds-nav-on:hover { color: #12142E; } .ds-nav-tab:focus-visible { outline: 2px solid #D6D9FF; outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented-tray",
+      "description": "Equal options in a tray; the picked one is raised.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-opt ds-seg-on\">Payments</button><button class=\"ds-seg-opt\">Groups</button><button class=\"ds-seg-opt\">Refunds</button></div>",
+      "css": ".ds-seg { display: flex; gap: 4px; padding: 4px; background: #16161B; border-radius: 14px; font-family: 'DM Sans', sans-serif; } .ds-seg-opt { flex: 1; height: 36px; border: none; border-radius: 10px; background: transparent; color: #858591; font-weight: 600; font-size: 13px; cursor: pointer; transition: background 0.2s, color 0.2s; } .ds-seg-opt:hover { color: #C9C9D3; } .ds-seg-on { background: #26262E; color: #F4F4F6; } .ds-seg-opt:focus-visible { outline: 2px solid #BCC2FF; outline-offset: -2px; }"
+    },
+    {
+      "name": "Snackbar",
+      "kind": "custom",
+      "refersTo": "snackbar",
+      "description": "The one light surface: transient feedback with an undo action.",
+      "html": "<div class=\"ds-snack\"><span>Category changed</span><button class=\"ds-snack-act\">Undo</button></div>",
+      "css": ".ds-snack { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 12px; padding: 14px 16px; background: #E9E9F0; color: #16161B; border-radius: 14px; font-family: 'DM Sans', sans-serif; font-size: 14px; } .ds-snack-act { border: none; background: none; color: #3F4AA8; font-weight: 600; font-size: 14px; cursor: pointer; padding: 6px 8px; border-radius: 8px; } .ds-snack-act:hover { background: rgba(63,74,168,0.08); } .ds-snack-act:focus-visible { outline: 2px solid #3F4AA8; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Ledger",
+    "overview": "Lekhya is a book of accounts read after dark. The page is near black, panels sit one quiet step above it, and the numbers are the brightest thing on the screen. Everything else (labels, dates, payees, outlines) steps down through a narrow ladder of greys so the amount always leads. One colour, Moonlight Lavender, marks intent: the main action, the selected filter, the active tab. Green marks money coming in. Nothing else is coloured except a payment's own category and bank.\n\nThe system is built on Material 3 and themed through it. Navigation, Back, sheets, dialogs and snackbars behave as an Android user expects; the brand lives in the dark tonal palette, the pill and rounded-card silhouettes, and the pairing of Space Grotesk figures with DM Sans text. Density is moderate: a payment card carries payee, date, amount, an optional note, a category pill and an optional dashed description tab, and still reads in one glance.\n\nControls are calm but tactile. Outlines are a hairline, fills are tonal, and there are no shadows, yet every chip, pill and card answers a touch with a colour glide and a ripple. It must never look like a cluttered bank app (banners, promos, red and green everywhere), never like gamified fintech (streaks, confetti, badges, bright gradients, mascots), and never like untinted stock Material 3.",
+    "keyCharacteristics": [
+      "Dark only: near-black page (#0C0C0F), panels one tonal step up.",
+      "Amounts in Space Grotesk with tabular figures; all other text in DM Sans.",
+      "One accent, Moonlight Lavender, reserved for intent and selection.",
+      "Flat: depth comes from tonal steps and 1dp outlines, never shadows.",
+      "Pills for actions and chips, 16-20dp rounded cards for content."
+    ],
+    "rules": [
+      {
+        "name": "The One Voice Rule",
+        "body": "Moonlight Lavender means \"this is the action\" or \"this is selected\". Never use it for decoration, headings or amounts.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Debit Rule",
+        "body": "Spending amounts stay neutral (text-primary). Money-In Green marks credits and Money in totals. Never colour spending red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Category Owns Its Colour Rule",
+        "body": "A category's colour appears only on its own glyph. It never fills a card, a chip or an amount.",
+        "section": "colors"
+      },
+      {
+        "name": "The Figures Are Grotesk Rule",
+        "body": "Every amount is set in Space Grotesk with tabular figures (`tnum`). Dates in lists use tabular figures too. Words never use Space Grotesk.",
+        "section": "typography"
+      },
+      {
+        "name": "The Material Roles Rule",
+        "body": "Text maps to the theme's Material type roles or the shared `moneyStyle` and `textStyle` helpers, in sp. Never set ad-hoc sizes per screen.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Shadow Rule",
+        "body": "Separate layers with a tonal step or a 1dp line. If something needs to look \"above\", raise it one step on the ladder; do not add a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Felt Once Rule",
+        "body": "One user action plays one haptic. When a switch has ticked for a change, its snackbar plays none (`Notice(haptic = null)`).",
+        "section": "components"
+      },
+      {
+        "name": "The Readable Floor Rule",
+        "body": "Every readable text colour holds at least 4.5:1 on the surface it sits on, the selected card's Lavender Wash included. Text Quaternary is the dimmest readable grey; Text Off is for disabled text only.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do take every colour from the `Lekhya` palette in `Theme.kt` or the Material colour roles it fills.",
+      "Do set amounts with `moneyStyle` (Space Grotesk, tabular figures) and words with `textStyle` (DM Sans), in sp.",
+      "Do keep one Moonlight Lavender action per screen or sheet.",
+      "Do show credits in Money-In Green and keep debits neutral.",
+      "Do separate layers with a tonal step or a 1dp outline.",
+      "Do use pills for things you press and 16-20dp rounded cards for things you read.",
+      "Do keep excluded payments in the list, greyed, with the crossed-circle mark.",
+      "Do confirm a change through `LekhyaSnackbarHost` and refuse one with a Reject `Notice`, so its haptic comes with it."
+    ],
+    "donts": [
+      "Don't look like a cluttered bank app: no banners, promos, dense cards, or red and green everywhere.",
+      "Don't look like gamified fintech: no streaks, confetti, badges, bright gradients or mascots.",
+      "Don't ship untinted stock Material 3: no baseline purple, no default surface tint, no unthemed components.",
+      "Don't add shadows or elevation tint.",
+      "Don't colour spending red or use the accent on amounts.",
+      "Don't add a light theme.",
+      "Don't hard-code one-off hex colours in screens.",
+      "Don't add haptics to plain taps, or play two haptics for one action."
+    ]
+  }
+}

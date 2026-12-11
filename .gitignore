@@ -1,0 +1,25 @@
+# local.properties holds sdk.dir. Never commit it.
+local.properties
+
+# Signing keys live outside the repository (see scripts/create-release-key.sh). Never commit one.
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
+
+# Gradle / build output
+.gradle/
+.kotlin/
+build/
+/captures
+.externalNativeBuild
+.cxx
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Lavish review pages
+.lavish/
