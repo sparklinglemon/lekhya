@@ -1,5 +1,6 @@
 package dev.sprklmn.lekhya.ui
 
+import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -255,6 +256,27 @@ val CategoryEntity.shortName: String
 /** How a pill-shaped button looks. */
 enum class PillStyle { ACCENT, RAISED, OUTLINED, DASHED }
 
+/** When the last tap tick played, so the Confirm of the change it made stays still: one action, one haptic. */
+private var lastTapTick = 0L
+
+/** How long after a tap tick a Confirm still counts as felt. */
+private const val TICK_COVERS_CONFIRM_MS = 1_500L
+
+/**
+ * A light tick for a tap that does something: [HapticFeedbackType.VirtualKey] for a button press,
+ * [HapticFeedbackType.SegmentTick] for picking a chip, tab or segment. Opening a row, card or page plays none.
+ */
+@Composable
+fun rememberTapTick(type: HapticFeedbackType): () -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return remember(haptics, type) {
+        {
+            lastTapTick = SystemClock.uptimeMillis()
+            haptics.performHapticFeedback(type)
+        }
+    }
+}
+
 /** A pill-shaped button: lavender for the main action, raised grey, outlined, or dashed for "add". */
 @Composable
 fun PillButton(
@@ -267,6 +289,7 @@ fun PillButton(
     enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(height / 2)
+    val tick = rememberTapTick(HapticFeedbackType.VirtualKey)
     val fg = when (style) {
         PillStyle.ACCENT -> Lekhya.OnAccent
         PillStyle.RAISED -> Lekhya.Text
@@ -286,7 +309,10 @@ fun PillButton(
                     PillStyle.DASHED -> Modifier.dashedOutline(height / 2)
                 },
             )
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button) {
+                tick()
+                onClick()
+            }
             .padding(horizontal = if (height > 40.dp) 18.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -315,13 +341,17 @@ fun FilterPill(
     val border by animateColorAsState(if (selected) Lekhya.Accent else Lekhya.OutlineStrong, label = "Filter border")
     val foreground by animateColorAsState(if (selected) Lekhya.OnAccent else Lekhya.Text2, label = "Filter text")
     val shape = RoundedCornerShape(17.dp)
+    val tick = rememberTapTick(HapticFeedbackType.SegmentTick)
     Row(
         modifier
             .height(34.dp)
             .clip(shape)
             .background(background)
             .border(1.dp, border, shape)
-            .clickable(role = Role.Checkbox, onClick = onClick)
+            .clickable(role = Role.Checkbox) {
+                tick()
+                onClick()
+            }
             .semantics { this.selected = selected }
             .padding(start = if (leading != null) 10.dp else 14.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -337,12 +367,16 @@ fun FilterPill(
 fun MonthPill(label: String, selected: Boolean, onClick: () -> Unit, height: Dp = 32.dp) {
     val background by animateColorAsState(if (selected) Lekhya.Text else Lekhya.Raised, label = "Month background")
     val foreground by animateColorAsState(if (selected) Lekhya.Page else Lekhya.Text3, label = "Month text")
+    val tick = rememberTapTick(HapticFeedbackType.SegmentTick)
     Box(
         Modifier
             .height(height)
             .clip(RoundedCornerShape(height / 2))
             .background(background)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .clickable(role = Role.RadioButton) {
+                if (!selected) tick()
+                onClick()
+            }
             .semantics { this.selected = selected }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -358,6 +392,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tray).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        val tick = rememberTapTick(HapticFeedbackType.SegmentTick)
         options.forEach { (value, label) ->
             val on = value == selected
             val foreground by animateColorAsState(if (on) Lekhya.Text else Lekhya.Text4, label = "Tab text")
@@ -367,7 +402,10 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
                     .height(36.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(animateColorAsState(if (on) Lekhya.Raised2 else Color.Transparent, label = "Segment background").value)
-                    .clickable(role = Role.RadioButton) { onSelect(value) }
+                    .clickable(role = Role.RadioButton) {
+                        if (!on) tick()
+                        onSelect(value)
+                    }
                     .semantics { this.selected = on },
                 contentAlignment = Alignment.Center,
             ) {
@@ -410,6 +448,7 @@ fun <T> UnderlineTabs(
             },
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            val tick = rememberTapTick(HapticFeedbackType.SegmentTick)
             options.forEachIndexed { index, (value, label) ->
                 val on = value == selected
                 val foreground by animateColorAsState(if (on) Lekhya.Text else Lekhya.Text4, label = "Tab text")
@@ -418,7 +457,10 @@ fun <T> UnderlineTabs(
                     Modifier
                         .height(40.dp)
                         .onPlaced { bounds[index] = it.boundsInParent() }
-                        .clickable(role = Role.Tab) { onSelect(value) }
+                        .clickable(role = Role.Tab) {
+                            if (!on) tick()
+                            onSelect(value)
+                        }
                         .semantics { this.selected = on },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -484,7 +526,7 @@ suspend fun SnackbarHostState.tell(notice: Notice): Boolean {
 }
 
 // Snackbars that have played their haptic, so a second host showing the same one (the payment sheet's) stays still.
-private val felt: MutableSet<SnackbarData> = Collections.newSetFromMap(WeakHashMap())
+private val feltSnackbars: MutableSet<SnackbarData> = Collections.newSetFromMap(WeakHashMap())
 
 /** The design's snackbar: light on the dark page, with a dark indigo action. Each one plays its [Notice.haptic] once. */
 @Composable
@@ -496,7 +538,11 @@ fun LekhyaSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) 
                 is Notice -> visuals.haptic
                 else -> HapticFeedbackType.Confirm
             }
-            if (haptic != null && felt.add(data)) haptics.performHapticFeedback(haptic)
+            // A Confirm right after a tap tick is already felt; a Reject always plays, since it says something new.
+            val felt = SystemClock.uptimeMillis() - lastTapTick < TICK_COVERS_CONFIRM_MS
+            if (feltSnackbars.add(data) && haptic != null && !(haptic == HapticFeedbackType.Confirm && felt)) {
+                haptics.performHapticFeedback(haptic)
+            }
         }
         Snackbar(
             data,

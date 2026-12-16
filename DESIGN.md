@@ -370,9 +370,11 @@ A few precise ticks at the moments that matter, never a buzz on every tap. All h
 - **Switch** flips: ToggleOn or ToggleOff, from `LekhyaSwitch`.
 - **A change is made**: Confirm, played by `LekhyaSnackbarHost` as the Undo snackbar appears.
 - **A change is refused** (blocked group add, refused refund link, name taken): Reject, from a `Notice` with that haptic.
-- **Plain taps** on cards, buttons, chips, tabs and links: none.
+- **A button press** (`PillButton`): a light VirtualKey tick, from `rememberTapTick`.
+- **A new pick** of a filter chip, month chip, segment or tab (the bottom tabs, underline tabs): a light SegmentTick. Tapping what is already picked plays none.
+- **Opening** a row, card, week, category or page, icon buttons, scrolling and links: none.
 
-**The Felt Once Rule.** One user action plays one haptic. When a switch has ticked for a change, its snackbar plays none (`Notice(haptic = null)`).
+**The Felt Once Rule.** One user action plays one haptic. When a switch has ticked for a change, its snackbar plays none (`Notice(haptic = null)`). A Confirm that comes within 1.5 seconds of a tap tick is already felt, so `LekhyaSnackbarHost` skips it. A Reject always plays: a refusal is new information.
 
 ## Do's and Don'ts
 
@@ -394,4 +396,4 @@ A few precise ticks at the moments that matter, never a buzz on every tap. All h
 - **Don't** colour spending red or use the accent on amounts.
 - **Don't** add a light theme.
 - **Don't** hard-code one-off hex colours in screens.
-- **Don't** add haptics to plain taps, or play two haptics for one action.
+- **Don't** add haptics to taps that only open something, or play two haptics for one action (a Reject after a tap tick is the one exception).

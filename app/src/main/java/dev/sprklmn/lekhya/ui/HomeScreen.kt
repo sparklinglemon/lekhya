@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -678,6 +679,7 @@ private fun scanDetail(scanState: ScanState): Pair<String, Boolean>? = when (sca
 /** The bottom bar: Home and Transactions in a floating pill on a solid footer. */
 @Composable
 fun MainTabs(current: Screen, onSelect: (Screen) -> Unit) {
+    val tick = rememberTapTick(HapticFeedbackType.SegmentTick)
     Column(Modifier.fillMaxWidth().background(Lekhya.Page)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Lekhya.Raised))
         Box(
@@ -704,7 +706,12 @@ fun MainTabs(current: Screen, onSelect: (Screen) -> Unit) {
                             .height(44.dp)
                             .clip(RoundedCornerShape(22.dp))
                             .background(background)
-                            .clickable(role = Role.Tab) { if (!on) onSelect(screen) }
+                            .clickable(role = Role.Tab) {
+                                if (!on) {
+                                    tick()
+                                    onSelect(screen)
+                                }
+                            }
                             .semantics { selected = on }
                             .padding(start = 14.dp, end = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,

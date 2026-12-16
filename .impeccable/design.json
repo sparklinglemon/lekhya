@@ -258,8 +258,8 @@
       },
       {
         "name": "haptics",
-        "value": "LongPress on card long-press; ToggleOn/ToggleOff on switches; Confirm on change snackbars; Reject on refusal snackbars",
-        "purpose": "Subtle tactile confirmation; plain taps stay silent."
+        "value": "LongPress on card long-press; ToggleOn/ToggleOff on switches; VirtualKey on button presses; SegmentTick on a new chip, tab or segment pick; Confirm on change snackbars; Reject on refusal snackbars",
+        "purpose": "Subtle tactile confirmation; taps that only open something stay silent."
       }
     ],
     "breakpoints": []
@@ -373,7 +373,7 @@
       },
       {
         "name": "The Felt Once Rule",
-        "body": "One user action plays one haptic. When a switch has ticked for a change, its snackbar plays none (`Notice(haptic = null)`).",
+        "body": "One user action plays one haptic. When a switch has ticked for a change, its snackbar plays none (`Notice(haptic = null)`). A Confirm that comes within 1.5 seconds of a tap tick is already felt, so `LekhyaSnackbarHost` skips it. A Reject always plays: a refusal is new information.",
         "section": "components"
       },
       {
@@ -400,7 +400,7 @@
       "Don't colour spending red or use the accent on amounts.",
       "Don't add a light theme.",
       "Don't hard-code one-off hex colours in screens.",
-      "Don't add haptics to plain taps, or play two haptics for one action."
+      "Don't add haptics to taps that only open something, or play two haptics for one action (a Reject after a tap tick is the one exception)."
     ]
   }
 }
