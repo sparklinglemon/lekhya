@@ -50,8 +50,8 @@ expect() { # expect pass|fail <name> <command...>
 manifest() { # manifest <permissions file> <xmltree file>
   FX_PERMISSIONS=$1 FX_XMLTREE=$2 "$scripts/check-manifest.py" "$apk"
 }
-dex() { # dex <dexdump file>
-  FX_DEXDUMP=$1 "$scripts/check-dex.py" "$apk"
+dex() { # dex --code|--classes <dexdump file>
+  FX_DEXDUMP=$2 "$scripts/check-dex.py" "$1" "$apk"
 }
 
 # --- check-manifest.py ---
@@ -84,7 +84,9 @@ sed 's/protectionLevel(0x01010009)=0x00000002/protectionLevel(0x01010009)=0x0000
 expect fail "manifest: protection level dropped" manifest "$fx/permissions-good.txt" "$work/x-protection.txt"
 
 # --- check-dex.py ---
-expect pass "dex: good (library code may touch java/net)" dex "$fx/dexdump-good.txt"
+expect pass "dex code: good (library code may touch java/net)" dex --code "$fx/dexdump-good.txt"
+expect pass "dex classes: good" dex --classes "$fx/dexdump-good.txt"
+expect fail "dex: unknown check" dex --everything "$fx/dexdump-good.txt"
 
 for ref in 'Ljava/net/URL;.openStream:()V' \
            'Landroid/webkit/WebView;.loadUrl:(Ljava/lang/String;)V' \
@@ -96,7 +98,7 @@ for ref in 'Ljava/net/URL;.openStream:()V' \
     echo "  Class descriptor  : 'Ldev/sprklmn/lekhya/Bad;'"
     echo "      0000: invoke-static {v0}, $ref"
   } > "$work/d-bad.txt"
-  expect fail "dex: Lekhya class references ${ref%%.*}" dex "$work/d-bad.txt"
+  expect fail "dex code: Lekhya class references ${ref%%.*}" dex --code "$work/d-bad.txt"
 done
 
 {
@@ -104,7 +106,28 @@ done
   echo "Class #3            -"
   echo "  Class descriptor  : 'Lcom/example/tracker/Beacon;'"
 } > "$work/d-namespace.txt"
-expect fail "dex: new top-level namespace" dex "$work/d-namespace.txt"
+expect fail "dex classes: new top-level namespace" dex --classes "$work/d-namespace.txt"
+
+# R8's stand-ins for platform classes newer than the phone pass by their shape; anything more does not.
+cat "$fx/dexdump-good.txt" "$fx/dexdump-placeholder.txt" > "$work/d-placeholder.txt"
+expect pass "dex classes: R8 platform placeholder" dex --classes "$work/d-placeholder.txt"
+
+placeholder_variant() { # placeholder_variant <name> <sed script>
+  { cat "$fx/dexdump-good.txt"; sed "$2" "$fx/dexdump-placeholder.txt"; } > "$work/d-variant.txt"
+  expect fail "dex classes: placeholder $1" dex --classes "$work/d-variant.txt"
+  # A crash exits non-zero too: the class itself must be what fails.
+  if ! grep -q "unexpected code namespace" "$work/out"; then
+    echo "FAIL dex classes: placeholder $1 failed for another reason"
+    cat "$work/out"
+    failures=$((failures + 1))
+  fi
+}
+placeholder_variant "not synthetic" 's/0x1601 (PUBLIC INTERFACE ABSTRACT SYNTHETIC)/0x0601 (PUBLIC INTERFACE ABSTRACT)/'
+placeholder_variant "outside android" 's|Landroid/window/OnBackAnimationCallback;|Lcom/example/Beacon;|'
+placeholder_variant "with a field" 's|^  Instance fields   -$|&\n    #0              : (in Landroid/window/OnBackAnimationCallback;)|'
+placeholder_variant "with a library interface" "s|'Landroid/window/OnBackInvokedCallback;'|'Lcom/example/Hook;'|"
+placeholder_variant "with another method" 's|^  Virtual methods   -$|&\n      name          : '"'"'run'"'"'|'
+placeholder_variant "calling the network" 's|^08a876: .*|08a874: 7010 0000 0000 \|0004: invoke-static {v0}, Ljava/net/URL;.openStream:()V\n&|'
 
 # --- check-dependencies.sh ---
 # The script cds to its parent directory and runs ./gradlew there, so run a copy of it in a scratch tree that

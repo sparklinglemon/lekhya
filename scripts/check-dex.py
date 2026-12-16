@@ -1,21 +1,31 @@
 #!/usr/bin/env python3
-"""Fails if Lekhya's own code in a built APK could reach the network, or if unexpected code ships in it.
+"""Fails if Lekhya's own code could reach the network, or if unexpected code ships in the APK.
 
-Guarantees, read from the APK's DEX files with dexdump:
-  - No class of Lekhya's own (dev.sprklmn.*) references networking (java.net, javax.net, android.net other
-    than Uri, socket channels, Bluetooth, NFC, SmsManager), web views or browser tabs, the download manager,
-    dynamic code loading (dalvik.system, System.load), process execution (Runtime.exec, ProcessBuilder),
-    reflection by class name (Class.forName, ClassLoader.loadClass), Intent.ACTION_VIEW (or Compose's
-    UriHandler and URL links, which use it), or Uri.parse.
-    A reference anywhere in a class counts: a call, a field, a type, a superclass or a string constant.
-  - Every class in the APK sits in a namespace of the expected set: Lekhya's own, AndroidX, Kotlin, kotlinx,
-    JetBrains and IntelliJ annotations, JSpecify, the AIDL stubs under android.support, Guava's single
-    ListenableFuture interface and the coroutines debug markers. A new library namespace fails.
+Two checks, read from an APK's DEX files with dexdump. Each takes its own APK:
+
+  --code DEBUG_APK      No class of Lekhya's own (dev.sprklmn.*) references networking (java.net, javax.net,
+                        android.net other than Uri, socket channels, Bluetooth, NFC, SmsManager), web views or
+                        browser tabs, the download manager, dynamic code loading (dalvik.system, System.load),
+                        process execution (Runtime.exec, ProcessBuilder), reflection by class name (Class.forName,
+                        ClassLoader.loadClass), Intent.ACTION_VIEW (or Compose's UriHandler and URL links, which
+                        use it), or Uri.parse. A reference anywhere in a class counts: a call, a field, a type, a
+                        superclass or a string constant.
+                        This reads the debug APK: the same source, compiled without R8. The release build's R8
+                        inlines and merges library code into Lekhya's classes, so there a library's dormant
+                        socket helper would look like Lekhya's own code.
+
+  --classes RELEASE_APK Every class in the shipped APK sits in a namespace of the expected set: Lekhya's own,
+                        AndroidX, Kotlin, kotlinx, JetBrains and IntelliJ annotations, JSpecify, the AIDL stubs
+                        under android.support, Guava's single ListenableFuture interface and the coroutines debug
+                        markers. A new library namespace fails. R8's placeholders for platform classes newer than
+                        a phone (synthetic, under android.*, nothing but a static initializer that throws
+                        NoClassDefFoundError) are allowed by that shape, never by name.
 
 The library code itself is not checked call by call: AndroidX ships dormant compat helpers for sockets and
 connectivity. Without the INTERNET permission (scripts/check-manifest.py) Android blocks them anyway.
 
-Usage: scripts/check-dex.py path/to/app.apk
+Usage: scripts/check-dex.py --code path/to/app-debug.apk
+       scripts/check-dex.py --classes path/to/app-release.apk
 Needs dexdump from the Android SDK build-tools (found through ANDROID_HOME or ANDROID_SDK_ROOT).
 """
 import os
@@ -78,57 +88,100 @@ def namespace(descriptor):
     return "/".join(parts[:2]) + "/" if len(parts) > 2 else parts[0]
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(f"usage: {sys.argv[0]} path/to/app.apk")
-    apk = sys.argv[1]
-    tool = dexdump()
-    forbidden = {label: re.compile(pattern) for label, pattern in FORBIDDEN.items()}
+def platform_placeholder(descriptor, lines):
+    """Whether a class is R8's stand-in for a platform class the phone may lack: synthetic, under android.*, with no
+    field, no interface but other platform ones, and nothing but a static initializer that throws
+    NoClassDefFoundError."""
+    text = "".join(lines)
+    flags = re.search(r"^\s*Access flags\s*: 0x([0-9a-f]+)", text, re.M)
+    head, _, methods = text.partition("Direct methods")
+    interfaces, _, fields = head.partition("Static fields")
+    return (
+        descriptor.startswith("Landroid/")
+        and flags is not None and int(flags.group(1), 16) & 0x1000 != 0  # ACC_SYNTHETIC
+        and "Superclass        : 'Ljava/lang/Object;'" in text
+        and all(name.startswith("Landroid/") for name in re.findall(r"^\s*#\d+\s*: '([^']*)'", interfaces, re.M))
+        and re.search(r"^\s*#\d+\s*:", fields, re.M) is None
+        and re.findall(r"^\s*name\s*: '([^']*)'", methods, re.M) == ["<clinit>"]
+        and re.findall(r"invoke-\S+ \{[^}]*\}, (\S+)", text) == ["Ljava/lang/NoClassDefFoundError;.<init>:()V"]
+    )
 
-    first_party = 0
-    classes = 0
-    hits = {}  # (class, label) -> first matching line
-    unexpected = {}  # namespace -> example class
+
+def classes(apk):
+    """Each class in [apk] as its descriptor and its dexdump lines."""
+    tool = dexdump()
     with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(apk) as zf:
         dex_files = sorted(n for n in zf.namelist() if re.fullmatch(r"classes\d*\.dex", n))
         if not dex_files:
             sys.exit(f"{apk} has no classes.dex")
         paths = [zf.extract(name, tmp) for name in dex_files]
         with subprocess.Popen([tool, "-d", *paths], stdout=subprocess.PIPE, text=True, errors="replace") as proc:
-            current = None
+            current, lines = None, []
             for line in proc.stdout:
                 match = CLASS_LINE.match(line)
                 if match:
-                    current = match.group(1)
-                    classes += 1
-                    if current.startswith(FIRST_PARTY):
-                        first_party += 1
-                    if not current.startswith(ALLOWED_NAMESPACES):
-                        unexpected.setdefault(namespace(current), current)
-                    continue
-                if current is None or not current.startswith(FIRST_PARTY):
-                    continue
-                for label, pattern in forbidden.items():
-                    if (current, label) not in hits and pattern.search(line):
-                        hits[(current, label)] = line.split("|", 1)[-1].strip()
+                    if current:
+                        yield current, lines
+                    current, lines = match.group(1), []
+                elif current:
+                    lines.append(line)
+            if current:
+                yield current, lines
         if proc.returncode != 0:
             sys.exit(f"dexdump failed on {apk}")
 
-    print(f"{len(dex_files)} DEX files, {classes} classes, {first_party} of them Lekhya's own.")
+
+def check_code(apk):
+    forbidden = {label: re.compile(pattern) for label, pattern in FORBIDDEN.items()}
+    first_party = 0
     problems = []
+    for descriptor, lines in classes(apk):
+        if not descriptor.startswith(FIRST_PARTY):
+            continue
+        first_party += 1
+        for label, pattern in forbidden.items():
+            line = next((line for line in lines if pattern.search(line)), None)
+            if line is not None:
+                problems.append(f"{descriptor} references {label}: {line.split('|', 1)[-1].strip()}")
     if first_party == 0:
         problems.append(f"no class under {FIRST_PARTY}: is the package name still dev.sprklmn?")
-    for (cls, label), line in sorted(hits.items()):
-        problems.append(f"{cls} references {label}: {line}")
-    for ns, example in sorted(unexpected.items()):
-        problems.append(f"unexpected code namespace {ns} (e.g. {example}); a new library? Review it, then add it "
-                        f"to ALLOWED_NAMESPACES in {sys.argv[0]}")
+    print(f"{first_party} of Lekhya's own classes read.")
+    return problems, ("Lekhya's own code references no network, web, download, code-loading, process, "
+                      "reflection, ACTION_VIEW or Uri.parse API.")
+
+
+def check_classes(apk):
+    count = first_party = placeholders = 0
+    unexpected = {}  # namespace -> example class
+    for descriptor, lines in classes(apk):
+        count += 1
+        if descriptor.startswith(FIRST_PARTY):
+            first_party += 1
+        if descriptor.startswith(ALLOWED_NAMESPACES):
+            continue
+        if platform_placeholder(descriptor, lines):
+            placeholders += 1
+        else:
+            unexpected.setdefault(namespace(descriptor), descriptor)
+    problems = [f"unexpected code namespace {ns} (e.g. {example}); a new library? Review it, then add it to "
+                f"ALLOWED_NAMESPACES in {sys.argv[0]}" for ns, example in sorted(unexpected.items())]
+    if first_party == 0:
+        problems.append(f"no class under {FIRST_PARTY}: is the package name still dev.sprklmn?")
+    print(f"{count} classes, {first_party} of them Lekhya's own, {placeholders} R8 platform placeholders.")
+    return problems, "Every class is in an expected namespace."
+
+
+def main():
+    checks = {"--code": check_code, "--classes": check_classes}
+    if len(sys.argv) != 3 or sys.argv[1] not in checks:
+        sys.exit(f"usage: {sys.argv[0]} --code path/to/app-debug.apk | --classes path/to/app-release.apk")
+    apk = sys.argv[2]
+    problems, success = checks[sys.argv[1]](apk)
     if problems:
         for problem in problems:
             print(f"::error::{apk}: {problem}", file=sys.stderr)
         sys.exit(1)
-    print("Lekhya's own code references no network, web, download, code-loading, process, reflection, "
-          "ACTION_VIEW or Uri.parse API, and every class is in an expected namespace.")
+    print(success)
 
 
 if __name__ == "__main__":

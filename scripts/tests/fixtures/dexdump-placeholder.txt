@@ -1,0 +1,17 @@
+Class #3            -
+  Class descriptor  : 'Landroid/window/OnBackAnimationCallback;'
+  Access flags      : 0x1601 (PUBLIC INTERFACE ABSTRACT SYNTHETIC)
+  Superclass        : 'Ljava/lang/Object;'
+  Interfaces        -
+    #0              : 'Landroid/window/OnBackInvokedCallback;'
+  Static fields     -
+  Instance fields   -
+  Direct methods    -
+    #0              : (in Landroid/window/OnBackAnimationCallback;)
+      name          : '<clinit>'
+      type          : '()V'
+      access        : 0x11008 (STATIC SYNTHETIC CONSTRUCTOR)
+08a86c: 2200 2f0f                              |0000: new-instance v0, Ljava/lang/NoClassDefFoundError; // type@0f2f
+08a870: 7010 2641 0000                         |0002: invoke-direct {v0}, Ljava/lang/NoClassDefFoundError;.<init>:()V // method@4126
+08a876: 2700                                   |0005: throw v0
+  Virtual methods   -

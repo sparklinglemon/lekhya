@@ -65,8 +65,12 @@ jobs:
       - name: Check the release APK's permissions and exported components
         run: scripts/check-manifest.py app/build/outputs/apk/release/app-release-unsigned.apk
 
+      # The debug APK holds the same code before R8 inlines library code into Lekhya's classes.
       - name: Check Lekhya's own code uses no network or code-loading API
-        run: scripts/check-dex.py app/build/outputs/apk/release/app-release-unsigned.apk
+        run: scripts/check-dex.py --code app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Check the release APK holds no unexpected library
+        run: scripts/check-dex.py --classes app/build/outputs/apk/release/app-release-unsigned.apk
 
       - name: Check the release dependencies match the baseline
         run: scripts/check-dependencies.sh
@@ -206,13 +210,13 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      # requireReleaseKey makes Gradle fail rather than build an unsigned APK.
+      # requireReleaseKey makes Gradle fail rather than build an unsigned APK. The debug APK is for the code check.
       - name: Build release APK
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-build-cache assembleRelease -PrequireReleaseKey=true
+        run: ./gradlew --no-build-cache assembleDebug assembleRelease -PrequireReleaseKey=true
 
       - name: Remove release keystore
         if: always()
@@ -239,8 +243,12 @@ jobs:
       - name: Check the release APK's permissions and exported components
         run: scripts/check-manifest.py app/build/outputs/apk/release/app-release.apk
 
+      # The debug APK holds the same code before R8 inlines library code into Lekhya's classes.
       - name: Check Lekhya's own code uses no network or code-loading API
-        run: scripts/check-dex.py app/build/outputs/apk/release/app-release.apk
+        run: scripts/check-dex.py --code app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Check the release APK holds no unexpected library
+        run: scripts/check-dex.py --classes app/build/outputs/apk/release/app-release.apk
 
       - name: Check the release dependencies match the baseline
         run: scripts/check-dependencies.sh --no-build-cache

@@ -74,6 +74,11 @@ re-parses and duplicate merges. Never write a user choice onto a parsed transact
 - The release manifest may request only `READ_SMS`, `RECEIVE_SMS` and `POST_NOTIFICATIONS`,
   plus the AndroidX signature permission. Do not add networking libraries or web views. CI runs
   `scripts/check-manifest.py`, `scripts/check-dex.py` and `scripts/check-dependencies.sh`.
+- Release builds run R8 (shrinking and optimization) with `-dontobfuscate`. Keep names readable:
+  `check-dex.py --classes` tells libraries apart by package name. R8 inlines library code into Lekhya's
+  classes, so `check-dex.py --code` reads the debug APK, which holds the same code before R8.
+- Nothing may load a class by name, since R8 removes code it sees no use of. `check-dex.py` already
+  forbids `Class.forName` in Lekhya's own code.
 - Every downloaded file must match `gradle/verification-metadata.xml`. After a dependency
   change, record checksums with an empty Gradle home:
   `GRADLE_USER_HOME=$(mktemp -d) ./gradlew --write-verification-metadata sha256 testDebugUnitTest assembleDebug assembleRelease :app:dependencies`,
