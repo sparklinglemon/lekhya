@@ -258,7 +258,7 @@
       },
       {
         "name": "haptics",
-        "value": "LongPress on card long-press; ToggleOn/ToggleOff on switches; VirtualKey on button presses; SegmentTick on a new chip, tab or segment pick; Confirm on change snackbars; Reject on refusal snackbars",
+        "value": "LongPress on card long-press; ToggleOn/ToggleOff on switches; a CLOCK_TICK texture tick on button presses and new chip, tab or segment picks; Confirm on change snackbars; Reject on refusal snackbars",
         "purpose": "Subtle tactile confirmation; taps that only open something stay silent."
       }
     ],

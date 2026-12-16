@@ -365,13 +365,12 @@ A dashed outline (1.5dp, 3:2 dash) means "add something" or "a note attached to 
 Light Snack fill on the dark page, On-Snack text and an indigo action, 14dp corners, inset 12dp. Used for undo and transient confirmations.
 
 ### Haptics
-A few precise ticks at the moments that matter, never a buzz on every tap. All haptics go through Compose's `LocalHapticFeedback`, so they need no permission, follow the phone's Touch feedback setting, and fall back or stay silent on devices that cannot play them.
+A few precise ticks at the moments that matter, never a buzz on every tap. All haptics go through Compose's `LocalHapticFeedback`, except the tap tick, which goes through the view because Compose offers nothing that light. Either way they need no permission, follow the phone's Touch feedback setting, and fall back or stay silent on devices that cannot play them.
 - **Long-press** a payment card: LongPress (built into `combinedClickable`).
 - **Switch** flips: ToggleOn or ToggleOff, from `LekhyaSwitch`.
 - **A change is made**: Confirm, played by `LekhyaSnackbarHost` as the Undo snackbar appears.
 - **A change is refused** (blocked group add, refused refund link, name taken): Reject, from a `Notice` with that haptic.
-- **A button press** (`PillButton`): a light VirtualKey tick, from `rememberTapTick`.
-- **A new pick** of a filter chip, month chip, segment or tab (the bottom tabs, underline tabs): a light SegmentTick. Tapping what is already picked plays none.
+- **A button press** (`PillButton`) or **a new pick** of a filter chip, month chip, segment or tab (the bottom tabs, underline tabs): the tap tick from `rememberTapTick`, Android's faintest texture tick (`CLOCK_TICK`). Felt, not heard. Swiping between the underline tabs' pages ticks the same way as the pick changes, halfway across. Tapping what is already picked plays none.
 - **Opening** a row, card, week, category or page, icon buttons, scrolling and links: none.
 
 **The Felt Once Rule.** One user action plays one haptic. When a switch has ticked for a change, its snackbar plays none (`Notice(haptic = null)`). A Confirm that comes within 1.5 seconds of a tap tick is already felt, so `LekhyaSnackbarHost` skips it. A Reject always plays: a refusal is new information.
