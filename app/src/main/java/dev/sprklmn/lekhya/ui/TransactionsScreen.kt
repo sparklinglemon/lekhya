@@ -93,6 +93,7 @@ import dev.sprklmn.lekhya.data.TransactionEntity
 import dev.sprklmn.lekhya.data.TxnStatus
 import dev.sprklmn.lekhya.data.formatRupees
 import dev.sprklmn.lekhya.parser.Bank
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -167,6 +168,15 @@ fun TransactionsScreen(
     var selection by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // The three lists sit side by side: swipe between them, or tap a tab.
     val pager = rememberPagerState { TxnTab.entries.size }
+    // One tick per change of list, as it lands. A tapped tab has ticked already, so landing on it plays none.
+    val tick = rememberTapTick()
+    var tappedPage by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+            if (page != tappedPage) tick()
+            tappedPage = null
+        }
+    }
     // Each list has its own position; switching to Groups must not inherit All's offset.
     val allScroll = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val groupsScroll = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -293,7 +303,10 @@ fun TransactionsScreen(
                 TxnTab.entries.map { it to it.label },
                 selected = TxnTab.entries[pager.currentPage],
                 onSelect = { tab ->
-                    if (tab.ordinal != pager.currentPage) selection = emptyList()
+                    if (tab.ordinal != pager.currentPage) {
+                        selection = emptyList()
+                        tappedPage = tab.ordinal
+                    }
                     scope.launch { pager.animateScrollToPage(tab.ordinal) }
                 },
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),

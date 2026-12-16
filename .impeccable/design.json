@@ -258,8 +258,8 @@
       },
       {
         "name": "haptics",
-        "value": "LongPress on card long-press; ToggleOn/ToggleOff on switches; a CLOCK_TICK texture tick on button presses and new chip, tab or segment picks; Confirm on change snackbars; Reject on refusal snackbars",
-        "purpose": "Subtle tactile confirmation; taps that only open something stay silent."
+        "value": "LongPress on card long-press; ToggleOn/ToggleOff on switches; a CLOCK_TICK texture tick on button presses, new chip, tab or segment picks, Transactions list changes (on landing) and payment card taps; Confirm on change snackbars; Reject on refusal snackbars",
+        "purpose": "Subtle tactile confirmation; taps that only open something stay silent, except payment cards."
       }
     ],
     "breakpoints": []

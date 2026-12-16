@@ -370,8 +370,10 @@ A few precise ticks at the moments that matter, never a buzz on every tap. All h
 - **Switch** flips: ToggleOn or ToggleOff, from `LekhyaSwitch`.
 - **A change is made**: Confirm, played by `LekhyaSnackbarHost` as the Undo snackbar appears.
 - **A change is refused** (blocked group add, refused refund link, name taken): Reject, from a `Notice` with that haptic.
-- **A button press** (`PillButton`) or **a new pick** of a filter chip, month chip, segment or tab (the bottom tabs, underline tabs): the tap tick from `rememberTapTick`, Android's faintest texture tick (`CLOCK_TICK`). Felt, not heard. Swiping between the underline tabs' pages ticks the same way as the pick changes, halfway across. Tapping what is already picked plays none.
-- **Opening** a row, card, week, category or page, icon buttons, scrolling and links: none.
+- **A button press** (`PillButton`) or **a new pick** of a filter chip, month chip, segment or tab (the bottom tabs, underline tabs): the tap tick from `rememberTapTick`, Android's faintest texture tick (`CLOCK_TICK`). Felt, not heard. Tapping what is already picked plays none.
+- **Changing Transactions list** (All, Groups, Refund groups): one tap tick as the pager lands on the new list, whether by swipe or tab. A tab tap ticks at once, so its landing plays none.
+- **Tapping a payment card** (or its category pill): the same tap tick.
+- **Opening** any other row or card, a week, category or page, icon buttons, scrolling and links: none.
 
 **The Felt Once Rule.** One user action plays one haptic. When a switch has ticked for a change, its snackbar plays none (`Notice(haptic = null)`). A Confirm that comes within 1.5 seconds of a tap tick is already felt, so `LekhyaSnackbarHost` skips it. A Reject always plays: a refusal is new information.
 

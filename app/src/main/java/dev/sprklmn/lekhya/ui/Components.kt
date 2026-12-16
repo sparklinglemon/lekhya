@@ -41,9 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -263,9 +261,6 @@ enum class PillStyle { ACCENT, RAISED, OUTLINED, DASHED }
 /** When the last tap tick played, so the Confirm of the change it made stays still: one action, one haptic. */
 private var lastTapTick = 0L
 
-/** How long a tab's scroll to the page tapped takes, at most; the pick changes it makes in that time do not tick. */
-private const val TAP_SCROLL_MS = 600L
-
 /** How long after a tap tick a Confirm still counts as felt. */
 private const val TICK_COVERS_CONFIRM_MS = 1_500L
 
@@ -458,13 +453,6 @@ fun <T> UnderlineTabs(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             val tick = rememberTapTick()
-            // A swipe moves the pick with no tap, so it ticks as the pick changes, halfway across, like a detent.
-            // A tap has ticked already; the pages its scroll passes on the way stay still.
-            var shown by remember { mutableStateOf(selected) }
-            LaunchedEffect(selected) {
-                if (selected != shown && SystemClock.uptimeMillis() - lastTapTick > TAP_SCROLL_MS) tick()
-                shown = selected
-            }
             options.forEachIndexed { index, (value, label) ->
                 val on = value == selected
                 val foreground by animateColorAsState(if (on) Lekhya.Text else Lekhya.Text4, label = "Tab text")
@@ -696,6 +684,7 @@ fun PaymentCard(
     val background by animateColorAsState(if (selected) Lekhya.AccentWash else Lekhya.Panel, label = "Card selection")
     val border by animateColorAsState(if (selected) Lekhya.Accent else Lekhya.Border, label = "Card outline")
     val opacity by animateFloatAsState(if (faded) 0.75f else 1f, label = "Card opacity")
+    val tick = rememberTapTick()
     Column(modifier.fillMaxWidth().alpha(opacity)) {
         Column(
             Modifier
@@ -704,7 +693,10 @@ fun PaymentCard(
                 .clip(shape)
                 .background(background)
                 .border(if (selected) 1.5.dp else 1.dp, border, shape)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .combinedClickable(onLongClick = onLongClick) {
+                    tick()
+                    onClick()
+                }
                 .semantics { this.selected = selected }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -746,7 +738,10 @@ fun PaymentCard(
                     // Its own tap target: a tap on the pill does not reach the card, so it opens the picker instead of the payment.
                     val pillTap = if (onCategoryClick == null) Modifier else Modifier
                         .clip(RoundedCornerShape(50))
-                        .combinedClickable(onClick = onCategoryClick, onLongClick = onLongClick)
+                        .combinedClickable(onLongClick = onLongClick) {
+                            tick()
+                            onCategoryClick()
+                        }
                     CategoryPill(category, pillTap, tint = if (counted) null else Lekhya.Text4)
                 }
             }
