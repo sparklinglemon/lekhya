@@ -1,5 +1,7 @@
 package dev.sprklmn.lekhya.parser
 
+import java.text.Normalizer
+
 /**
  * One SMS as read from the inbox or the live receiver.
  *
@@ -209,8 +211,14 @@ class SmsParser(private val templates: Map<String, BankTemplate> = BankTemplates
          *    same payment, whichever arrives first ([dev.sprklmn.lekhya.data.Dedup.Rule.BANK_AND_APP]).
          * 8: a debit made by a UPI AutoPay, e-mandate or standing instruction gets the [TxnHint.MANDATE] hint, and
          *    ICICI's messages get their bank.
+         * 9: more bound shapes (Dr/Cr, "credited:Rs", slash-laid card alerts, "debit:Rs", "credit of Rs ... in your
+         *    account", "X has received Rs ... from your A/c", "txn of Rs ... was successful" on the owner's card),
+         *    NFKC text, "OTP123456" is an OTP, a refund of a failed payment and a footer "statement" no longer
+         *    reject, and "sent to your A/c", interest on a deposit and a beneficiary's credit report are no longer
+         *    misread; a merchant ends before a date, so HDFC's "UPI Mandate: Sent Rs ... To Google Play 20/10/26"
+         *    has a payee.
          */
-        const val RULES_VERSION = 8
+        const val RULES_VERSION = 9
 
         /**
          * The transaction reference in [text], normalized with [normalizeRef]. A UPI or IMPS RRN or a UTR wins over
@@ -232,8 +240,13 @@ class SmsParser(private val templates: Map<String, BankTemplate> = BankTemplates
         fun normalizeRef(ref: String?): String? =
             ref?.filter { it.isLetterOrDigit() }?.uppercase()?.trimStart('0')?.ifEmpty { null }
 
+        /**
+         * NFKC first: SBI Card writes words in Unicode mathematical letters ("𝗌𝗉𝖾𝗇𝗍"), and some senders use
+         * full-width digits. Both become plain ASCII before any pattern runs.
+         */
         fun normalize(body: String): String =
-            body.replace(Patterns.WHITESPACE, " ").trim().replace(Patterns.CURRENCY, "Rs ")
+            Normalizer.normalize(body, Normalizer.Form.NFKC)
+                .replace(Patterns.WHITESPACE, " ").trim().replace(Patterns.CURRENCY, "Rs ")
 
         fun stripBalances(text: String): String =
             text.replace(Patterns.BALANCE, " ").replace(Patterns.BARE_BALANCE, " ")
@@ -280,7 +293,13 @@ class SmsParser(private val templates: Map<String, BankTemplate> = BankTemplates
          * amount). Null when no verb is attached to an amount.
          */
         internal fun bind(text: String): Pair<TxnType, MatchResult>? {
-            val debit = Patterns.BOUND_DEBIT.find(text)
+            val verbDebits = Patterns.BOUND_DEBIT.findAll(text).filterNot {
+                Patterns.INTEREST_BEFORE.containsMatchIn(text.substring(0, it.range.first))
+            }
+            val completedPayments = Patterns.COMPLETED_PAYMENT.findAll(text).filter {
+                Patterns.OWNER_INSTRUMENT.containsMatchIn(sentenceOf(text, it))
+            }
+            val debit = (verbDebits + completedPayments).minByOrNull { it.range.first }
             // The payee confirming what the owner paid is not money coming in; a card issuer's confirmation
             // still binds so the bill payment is kept as excluded.
             val cardBill = Patterns.CARD_BILL_PAYMENT.containsMatchIn(text)
@@ -288,7 +307,8 @@ class SmsParser(private val templates: Map<String, BankTemplate> = BankTemplates
             val credit = Patterns.BOUND_CREDIT.findAll(text).firstOrNull {
                 val ownerCredit = !Patterns.RECEIVED.containsMatchIn(it.value) ||
                     Patterns.OWNER_DESTINATION.containsMatchIn(sentenceOf(text, it))
-                cardBill || (it.range.last !in receipts && ownerCredit)
+                val beneficiary = Patterns.BENEFICIARY_AFTER.containsMatchIn(text.substring(it.range.last + 1))
+                !beneficiary && (cardBill || (it.range.last !in receipts && ownerCredit))
             }
             return when {
                 debit != null && (credit == null || debit.range.first <= credit.range.first) -> TxnType.DEBIT to debit

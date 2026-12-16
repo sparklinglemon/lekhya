@@ -159,22 +159,56 @@ class EvidenceRuleTest {
         assertTrue(!RejectReason.BILL_NOTICE.isParseFailure)
     }
 
-    /** Known gap kept visible: "Dr" abbreviations are not read, but the message lands under Unparsed. */
     @Test
-    fun drAbbreviationIsAVisibleMiss() {
-        val body = "A/c XX1234 Dr Rs 500.00 on 02-10-26. Ref 427512345678"
-        assertEquals(ParseResult.Rejected(RejectReason.NO_DIRECTION), parser.parse(RawSms(1, "AX-HDFCBK-S", body, 0)))
-        assertTrue(SmsParser.looksFinancial(body))
+    fun drAndCrAbbreviationsCountOnlyNextToTheirAmount() {
+        val debit = parser.parse(RawSms(1, "AX-HDFCBK-S", "A/c XX1234 Dr Rs 500.00 on 02-10-26. Ref 427512345678", 0))
+        assertTrue("$debit", debit is ParseResult.Txn && debit.type == TxnType.DEBIT && debit.amountPaise == 50_000L)
+        for (body in listOf(
+            "Current Bal is INR 50,000.00CR. - Saraswat Bank",
+            "Your A/c XX1234 balance is Rs 50,000.00 CR as on 02-10-26",
+            "Dr. Ramesh, your appointment fee is Rs 500",
+        )) {
+            val result = parser.parse(RawSms(1, "AX-HDFCBK-S", body, 0))
+            assertTrue("$body -> $result", result is ParseResult.Rejected)
+        }
+    }
+
+    @Test
+    fun completedPaymentNeedsTheOwnersInstrument() {
+        val biller = EvidenceSamples.SHOULD_REJECT.single { it.id == "Q5" }
+        assertTrue(parser.parse(biller.raw()) is ParseResult.Rejected)
+        for (body in listOf(
+            "Your payment of Rs 500.00 using your card XX5678 will be successful once approved",
+            "Payment of Rs 500.00 received successfully in your A/c XX1234",
+            "Payment of Rs 500.00 on your card XX5678 failed. It was not successful",
+        )) {
+            val result = parser.parse(RawSms(1, "AX-HDFCBK-S", body, 0))
+            assertTrue("$body -> $result", result !is ParseResult.Txn || result.type != TxnType.DEBIT)
+        }
+    }
+
+    @Test
+    fun labelsAndCompletionWordsCannotPostPendingOrNegatedAmounts() {
+        for (body in listOf(
+            "Your next UPI debit: Rs 599.00 on 25-12-26 for Netflix mandate from A/c XX7477",
+            "Your available card credit: Rs 50000.00 on card XX1234",
+            "Your payment of Rs 500.00 from A/c XX1234 has not been processed successfully",
+            "Your payment of Rs 500.00 from A/c XX1234 may be processed successfully later",
+        )) {
+            val result = parser.parse(RawSms(1, "AX-HDFCBK-S", body, 0))
+            assertTrue("$body -> $result", result is ParseResult.Rejected)
+        }
     }
 
     /**
      * Falsification property. For every should-reject sample: it is rejected from a real bank header too
-     * (the sender is not what rejects it), and it stays rejected once its direction words are scrubbed. For
-     * every should-count sample: scrubbing its direction words rejects it, so the bound verb is the evidence.
+     * (the sender is not what rejects it), and it stays rejected once its evidence words are scrubbed. For
+     * every should-count sample: scrubbing its evidence words rejects it, so the bound word is the evidence.
+     * The body is normalized first, so a word written in other Unicode letters is scrubbed too.
      */
     @Test
     fun falsification_boundVerbIsTheOnlyEvidence() {
-        val scrub = { body: String -> body.replace(Patterns.DEBIT_WORDS, "XXXX").replace(Patterns.CREDIT_WORDS, "XXXX") }
+        val scrub = { body: String -> SmsParser.normalize(body).replace(Patterns.EVIDENCE_WORDS, "XXXX") }
         val wrong = mutableListOf<String>()
         for (s in EvidenceSamples.SHOULD_REJECT) {
             val fromBank = parser.parse(s.raw(sender = "AX-HDFCBK-S"))
