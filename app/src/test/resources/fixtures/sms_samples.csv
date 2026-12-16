@@ -36,3 +36,10 @@ AX-BOIIND-S,"Your A/c XX1234 is debited on 02-10-26 for Rs 500.00. UPI Ref 42751
 AX-SBIUPI-S,"Dear UPI user A/C X1234 credited by Rs500 on 02Oct26 from ramesh@okaxis. Ref 427512345678. -SBI",CREDIT,500.00,1234,Ramesh,427512345678,vpa:ramesh@okaxis
 AX-HDFCBK-S,"You have received a payment of Rs 500.00 in A/c XX1234 from RAMESH KUMAR on 02-10-26.",CREDIT,500.00,1234,Ramesh Kumar,,name:RAMESH KUMAR
 AX-KOTAKB-S,"Sent Rs.500.00 from Kotak Bank AC X1234 to swiggy@icici on 02-10-26. UPI Ref 427512345678.",DEBIT,500.00,1234,Swiggy,427512345678,vpa:swiggy@icici
+AX-HDFCBK-S,"UPI Mandate:
+Sent Rs.179.00
+from HDFC Bank A/c 1234
+To Google Play
+20/10/26
+Ref 999100000001
+Not You? Call 18002586161/SMS BLOCK UPI to 7308080808",DEBIT,179.00,1234,Google Play,999100000001,name:GOOGLE PLAY

@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 /**
  * Every recurring payment: what the active ones cost a month, each with how often it comes and when it is next due; the
  * ones that seem to have ended; and the payees the user said do not recur, which can be handed back to Lekhya. Tap a
- * payment to see its history and say it is not recurring.
+ * payment to see its history and change the recurring setting for its payee.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,7 +120,7 @@ fun RecurringScreen(
         }
     }
 
-    (overview.active + overview.ended).firstOrNull { it.payeeKey == opened }?.let { series ->
+    (overview.active + overview.ended).firstOrNull { it.id == opened }?.let { series ->
         SeriesSheet(
             series = series,
             onNotRecurring = {
@@ -147,7 +147,7 @@ private fun SeriesSection(title: String, series: List<RecurringSeries>, onOpen: 
                     s.name,
                     caption = seriesCaption(s),
                     leading = { CategoryTile(s.category?.category) },
-                    onClick = { onOpen(s.payeeKey) },
+                    onClick = { onOpen(s.id) },
                 ) {
                     Text(formatWholeRupees(s.amountPaise), style = moneyStyle(14.0, 18.0), color = Lekhya.Text)
                 }
@@ -204,11 +204,12 @@ private fun SeriesSheet(series: RecurringSeries, onNotRecurring: () -> Unit, onL
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("These settings apply to all payments to this payee.", style = textStyle(12.5), color = Lekhya.Text3)
                 if (series.source == RecurringSource.USER) {
-                    PillButton("Let Lekhya decide", onClick = onLetLekhyaDecide, style = PillStyle.OUTLINED, height = 48.dp, modifier = Modifier.weight(1f))
+                    PillButton("Let Lekhya decide", onClick = onLetLekhyaDecide, style = PillStyle.OUTLINED, height = 48.dp, modifier = Modifier.fillMaxWidth())
                 }
-                PillButton("Not recurring", onClick = onNotRecurring, style = PillStyle.OUTLINED, height = 48.dp, modifier = Modifier.weight(1f))
+                PillButton("Mark payee as not recurring", onClick = onNotRecurring, style = PillStyle.OUTLINED, height = 48.dp, modifier = Modifier.fillMaxWidth())
             }
         }
     }

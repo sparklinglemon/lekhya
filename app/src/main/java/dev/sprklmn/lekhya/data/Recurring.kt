@@ -66,6 +66,9 @@ data class RecurringSeries(
 ) {
     val last: Payment get() = payments.last()
 
+    /** Tells apart two series to one payee, such as two subscriptions billed by Google Play: the first payment's message. */
+    val id: String get() = "$payeeKey|${payments.first().txn.smsHash}"
+
     /** What the newest payment cost: a price change shows at once. */
     val amountPaise: Long get() = last.txn.amountPaise
 
@@ -113,8 +116,11 @@ data class RecurringOverview(
  * - weekly with at least 4 payments, monthly or every 3 months with at least 3, yearly with 2 of nearly the same
  *   amount;
  * - with a mandate behind it, 2 payments at any cadence are enough, and a single one recurs with no cadence yet.
- * Payments on the same day count as one. A shared payment gateway (Razorpay) collects for many shops, so it only recurs
- * by mandate or by the user's say. Of several groups that recur, the one paid most recently is the series.
+ * Payments on the same day count as one. Whether a mandate is behind it is told per group, so a one-off purchase from a
+ * payee that also takes an AutoPay is not a series. A shared payment gateway (Razorpay) collects for many shops, so it
+ * only recurs by mandate or by the user's say. Every group that recurs is a series of its own: one payee can bill two
+ * subscriptions, as Google Play does for YouTube Premium and Google One. If a group has no cadence, look for separate
+ * schedules at each exact price.
  */
 object RecurringDetector {
     const val AMOUNT_SPREAD = 1.25
@@ -141,8 +147,8 @@ object RecurringDetector {
             val name = all.maxBy { it.txn.date }.payeeName
             when (choices[payeeKey]?.mode) {
                 RecurringMode.NOT_RECURRING.name -> notRecurring += NotRecurring(payeeKey, name)
-                RecurringMode.RECURRING.name -> marked(payeeKey, name, all, today, zone)?.let(series::add)
-                else -> spotted(payeeKey, name, all.filter { it.counted }, today, zone)?.let(series::add)
+                RecurringMode.RECURRING.name -> series += marked(payeeKey, name, all, today, zone)
+                else -> series += spotted(payeeKey, name, all.filter { it.counted }, today, zone)
             }
         }
         val (active, ended) = series.partition { it.active }
@@ -153,13 +159,14 @@ object RecurringDetector {
         )
     }
 
-    /** A payee the user marked: its spotted series if it has one, else all its payments, counted ones when there are any. */
-    private fun marked(payeeKey: String, name: String, all: List<Payment>, today: LocalDate, zone: ZoneId): RecurringSeries? {
+    /** A payee the user marked: its spotted series if it has any, else all its payments, counted ones when there are any. */
+    private fun marked(payeeKey: String, name: String, all: List<Payment>, today: LocalDate, zone: ZoneId): List<RecurringSeries> {
         val counted = all.filter { it.counted }
-        spotted(payeeKey, name, counted, today, zone, shared = false)?.let { return it.copy(source = RecurringSource.USER) }
+        val spotted = spotted(payeeKey, name, counted, today, zone, shared = false)
+        if (spotted.isNotEmpty()) return spotted.map { it.copy(source = RecurringSource.USER) }
         val payments = oncePerDay(counted.ifEmpty { all }, zone)
-        if (payments.isEmpty()) return null
-        return series(payeeKey, name, payments, closest(gaps(payments, zone)), RecurringSource.USER, today, zone)
+        if (payments.isEmpty()) return emptyList()
+        return listOf(series(payeeKey, name, payments, closest(gaps(payments, zone)), RecurringSource.USER, today, zone))
     }
 
     private fun spotted(
@@ -169,19 +176,27 @@ object RecurringDetector {
         today: LocalDate,
         zone: ZoneId,
         shared: Boolean = SharedPayees.isShared(payeeKey),
-    ): RecurringSeries? {
-        val mandate = payments.any { it.hint in MANDATE_HINTS }
-        if (shared && !mandate) return null
-        val source = if (mandate) RecurringSource.MANDATE else RecurringSource.PATTERN
-        return amountGroups(payments)
-            .map { oncePerDay(it, zone) }
-            .mapNotNull { group ->
-                when {
-                    group.size == 1 && mandate -> series(payeeKey, name, group, null, source, today, zone)
-                    else -> cadenceOf(group, mandate, zone)?.let { series(payeeKey, name, group, it, source, today, zone) }
+    ): List<RecurringSeries> {
+        fun detectGroup(group: List<Payment>): RecurringSeries? {
+            val daily = oncePerDay(group, zone)
+            val mandate = group.any { it.hint in MANDATE_HINTS }
+            if (shared && !mandate) return null
+            val cadence = cadenceOf(daily, mandate, zone)
+            if (cadence == null && (daily.size != 1 || !mandate)) return null
+            val source = if (mandate) RecurringSource.MANDATE else RecurringSource.PATTERN
+            return series(payeeKey, name, daily, cadence, source, today, zone)
+        }
+
+        return amountGroups(payments).flatMap { group ->
+            val combined = detectGroup(group)
+            if (combined != null) {
+                listOf(combined)
+            } else {
+                group.groupBy { it.txn.amountPaise }.values.mapNotNull { samePrice ->
+                    detectGroup(samePrice)?.takeIf { it.cadence != null }
                 }
             }
-            .maxByOrNull { it.last.txn.date }
+        }
     }
 
     private fun series(

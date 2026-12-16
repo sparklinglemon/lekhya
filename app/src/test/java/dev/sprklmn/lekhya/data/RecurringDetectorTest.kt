@@ -130,6 +130,44 @@ class RecurringDetectorTest {
     }
 
     @Test
+    fun onePayeeCanBillTwoSubscriptions() {
+        val googlePlay = "name:GOOGLE PLAY"
+        val youtube = listOf("2026-08-20", "2026-09-20", "2026-10-20").map { debit(googlePlay, it, amount = 17_900, hint = TxnHint.MANDATE) }
+        val storage = listOf("2026-08-03", "2026-09-03", "2026-10-03").map { debit(googlePlay, it, amount = 13_000, hint = TxnHint.MANDATE) }
+        val overview = detect(youtube + storage, today = "2026-10-25")
+        assertEquals(listOf(13_000L, 17_900L), overview.active.map { it.amountPaise })
+        assertTrue(overview.active.all { it.payeeKey == googlePlay && it.source == RecurringSource.MANDATE })
+        assertEquals(2, overview.active.map { it.id }.distinct().size)
+        assertEquals(30_900L, overview.monthlyPaise)
+    }
+
+    @Test
+    fun onePayeeCanBillTwoSubscriptionsAtSimilarPrices() {
+        val payee = "name:GOOGLE PLAY"
+        val rows = (8..10).flatMap { month ->
+            val prefix = "2026-" + month.toString().padStart(2, '0')
+            listOf(
+                debit(payee, "$prefix-03", amount = 14_900, hint = TxnHint.MANDATE),
+                debit(payee, "$prefix-20", amount = 17_900, hint = TxnHint.MANDATE),
+            )
+        }
+
+        val overview = detect(rows, today = "2026-10-25")
+
+        assertEquals(listOf(14_900L, 17_900L), overview.active.map { it.amountPaise })
+        assertTrue(overview.active.all { it.cadence == Cadence.MONTHLY && it.payments.size == 3 })
+        assertEquals(32_800L, overview.monthlyPaise)
+    }
+
+    @Test
+    fun aOneOffPurchaseFromAnAutoPayPayeeIsNotASeries() {
+        val googlePlay = "name:GOOGLE PLAY"
+        val rows = listOf("2026-08-20", "2026-09-20", "2026-10-20").map { debit(googlePlay, it, amount = 17_900, hint = TxnHint.MANDATE) } +
+            debit(googlePlay, "2026-09-11", amount = 9_900)
+        assertEquals(listOf(17_900L), detect(rows, today = "2026-10-25").active.map { it.amountPaise })
+    }
+
+    @Test
     fun aWeeklyAmountIsSpreadOverTheMonth() {
         assertEquals(43_333L, Cadence.WEEKLY.perMonth(10_000))
         assertEquals(10_000L, Cadence.YEARLY.perMonth(120_000))
