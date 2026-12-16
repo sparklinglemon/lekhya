@@ -56,6 +56,22 @@ fun formatDueDate(due: LocalDate, today: LocalDate = LocalDate.now()): String {
 /** Rupees rounded to the rupee: "₹4,860". */
 fun formatWholeRupees(paise: Long): String = formatRupees(Math.round(paise / 100.0) * 100).dropLast(3)
 
+/** Rupees in a few characters, for a chart label: "₹840", "₹8.4k", "₹42k", "₹1.2L", "₹3.5Cr". */
+fun formatShortRupees(paise: Long): String {
+    val rupees = paise / 100.0
+    fun short(value: Double, unit: String): String {
+        val rounded = if (value < 10) Math.round(value * 10) / 10.0 else Math.round(value).toDouble()
+        val text = if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
+        return "₹$text$unit"
+    }
+    return when {
+        rupees >= 1_00_00_000 -> short(rupees / 1_00_00_000, "Cr")
+        rupees >= 1_00_000 -> short(rupees / 1_00_000, "L")
+        rupees >= 1_000 -> short(rupees / 1_000, "k")
+        else -> "₹${Math.round(rupees)}"
+    }
+}
+
 /** An amount with the direction it went: "− ₹486.00" out, "+ ₹85,000.00" in. */
 fun signedRupees(paise: Long, credit: Boolean): String = (if (credit) "+ " else "− ") + formatRupees(paise)
 

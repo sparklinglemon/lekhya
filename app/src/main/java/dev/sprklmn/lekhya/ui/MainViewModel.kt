@@ -114,7 +114,11 @@ sealed interface ScanState {
     data object Idle : ScanState
     data object Running : ScanState
     data class Done(val summary: Repository.ScanSummary) : ScanState
-    data class Failed(val message: String) : ScanState
+    /**
+     * [message] is for the user; [detail] is the technical cause, shown on Diagnostics. [reparse] says which of the
+     * two runs failed, so it can be tried again.
+     */
+    data class Failed(val message: String, val detail: String? = null, val reparse: Boolean = false) : ScanState
 
     /** Re-parsing the stored messages with the current parser. */
     data object Reparsing : ScanState
@@ -253,6 +257,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
     val scanState: StateFlow<ScanState> = _scanState.asStateFlow()
 
+    /** True from a finished scan or re-parse until Home has told the user its result. */
+    private val _scanResultUnseen = MutableStateFlow(false)
+    val scanResultUnseen: StateFlow<Boolean> = _scanResultUnseen.asStateFlow()
+
+    fun scanResultSeen() {
+        _scanResultUnseen.value = false
+    }
+
+    /** Runs the failed scan or re-parse again. */
+    fun retryScan() {
+        if ((_scanState.value as? ScanState.Failed)?.reparse == true) reparse() else rescan()
+    }
+
     private val _notificationState = MutableStateFlow(readNotificationState())
     val notificationState: StateFlow<NotificationState> = _notificationState.asStateFlow()
 
@@ -312,8 +329,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: SecurityException) {
                 ScanState.Failed("SMS permission is off. Allow it to scan the inbox.")
             } catch (e: Exception) {
-                ScanState.Failed(e.message ?: e.javaClass.simpleName)
+                ScanState.Failed("Lekhya could not finish reading your messages.", e.message ?: e.javaClass.simpleName)
             }
+            _scanResultUnseen.value = _scanState.value is ScanState.Done
         }
     }
 
@@ -327,8 +345,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.edit().putInt(KEY_RULES_VERSION, SmsParser.RULES_VERSION).apply()
                 ScanState.Reparsed(summary)
             } catch (e: Exception) {
-                ScanState.Failed(e.message ?: e.javaClass.simpleName)
+                ScanState.Failed("Lekhya could not finish updating your payments.", e.message ?: e.javaClass.simpleName, reparse = true)
             }
+            _scanResultUnseen.value = _scanState.value is ScanState.Reparsed
         }
     }
 
