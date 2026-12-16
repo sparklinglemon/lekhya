@@ -269,7 +269,7 @@ fun TransactionsScreen(
                 ) {
                     Text("Transactions", Modifier.weight(1f), style = moneyStyle(18.0, 24.0, -0.3, FontWeight.SemiBold), color = Lekhya.Text)
                     IconAction(LekhyaIcons.Notifications, "Payment notifications", onOpenNotificationSettings)
-                    IconAction(LekhyaIcons.MoreVert, "Settings", onOpenSettings)
+                    IconAction(LekhyaIcons.Settings, "Settings", onOpenSettings)
                 }
             }
         },
