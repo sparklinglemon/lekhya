@@ -37,6 +37,7 @@ import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -302,6 +303,8 @@ fun PillButton(
     }
     Row(
         modifier
+            // A 48dp touch area around the pill, as Material's own buttons reserve.
+            .minimumInteractiveComponentSize()
             .height(height)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(shape)
@@ -374,6 +377,7 @@ fun MonthPill(label: String, selected: Boolean, onClick: () -> Unit, height: Dp 
     val tick = rememberTapTick()
     Box(
         Modifier
+            .minimumInteractiveComponentSize()
             .height(height)
             .clip(RoundedCornerShape(height / 2))
             .background(background)

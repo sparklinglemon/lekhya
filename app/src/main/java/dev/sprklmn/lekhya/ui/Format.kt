@@ -59,17 +59,18 @@ fun formatWholeRupees(paise: Long): String = formatRupees(Math.round(paise / 100
 /** Rupees in a few characters, for a chart label: "₹840", "₹8.4k", "₹42k", "₹1.2L", "₹3.5Cr". */
 fun formatShortRupees(paise: Long): String {
     val rupees = paise / 100.0
-    fun short(value: Double, unit: String): String {
-        val rounded = if (value < 10) Math.round(value * 10) / 10.0 else Math.round(value).toDouble()
-        val text = if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
-        return "₹$text$unit"
+    val units = listOf("" to 1.0, "k" to 1_000.0, "L" to 1_00_000.0, "Cr" to 1_00_00_000.0)
+    // The smallest unit that keeps the amount under the next one once rounded: ₹99,950 is "₹1L", not "₹100k".
+    for ((index, unit) in units.withIndex()) {
+        val (name, size) = unit
+        val value = rupees / size
+        val rounded = if (size > 1 && value < 10) Math.round(value * 10) / 10.0 else Math.round(value).toDouble()
+        val next = units.getOrNull(index + 1)?.second
+        if (next == null || rounded * size < next) {
+            return "₹" + (if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()) + name
+        }
     }
-    return when {
-        rupees >= 1_00_00_000 -> short(rupees / 1_00_00_000, "Cr")
-        rupees >= 1_00_000 -> short(rupees / 1_00_000, "L")
-        rupees >= 1_000 -> short(rupees / 1_000, "k")
-        else -> "₹${Math.round(rupees)}"
-    }
+    error("unreachable")
 }
 
 /** An amount with the direction it went: "− ₹486.00" out, "+ ₹85,000.00" in. */

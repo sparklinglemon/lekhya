@@ -332,7 +332,7 @@ A dashed outline (1.5dp, 3:2 dash) means "add something" or "a note attached to 
 ## Components
 
 ### Buttons
-- **Shape:** full pill (height / 2). 32dp by default, 48dp for a primary action at the bottom of a sheet.
+- **Shape:** full pill (height / 2). 32dp by default, 48dp for a primary action at the bottom of a sheet. A 32dp pill (buttons, month chips) still reserves a 48dp touch area around it (`minimumInteractiveComponentSize`), as Material's buttons do.
 - **Accent:** Moonlight Lavender fill, On-Lavender text, DM Sans 600. One per screen or sheet.
 - **Raised:** Night Raised 2 fill, Text Primary. Secondary actions.
 - **Outlined:** 1dp Outline Strong edge, Text Secondary. Tertiary actions.

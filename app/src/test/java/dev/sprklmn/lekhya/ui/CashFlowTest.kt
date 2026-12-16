@@ -30,5 +30,9 @@ class CashFlowTest {
         assertEquals("₹1.2L", formatShortRupees(1_20_000_00))
         assertEquals("₹35L", formatShortRupees(35_00_000_00))
         assertEquals("₹3.5Cr", formatShortRupees(3_50_00_000_00))
+        assertEquals("₹1L", formatShortRupees(99_950_00))
+        assertEquals("₹1k", formatShortRupees(999_60))
+        assertEquals("₹999", formatShortRupees(999_00))
+        assertEquals("₹1Cr", formatShortRupees(99_99_999_00))
     }
 }

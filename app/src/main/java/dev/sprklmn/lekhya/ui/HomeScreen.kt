@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
@@ -121,8 +124,14 @@ fun HomeScreen(
             }
             item { MonthChips(state.month, onMonthChange) }
             item { HomeBanners(scanState, onRetryScan, liveCaptureOff, notifications, onAllowLiveCapture, onTurnOnNotifications, onNotNowNotifications) }
-            item { SpentHero(state) }
-            item { InAndNet(state) }
+            item { SpentHero(state, scanning = scanState.busy, onOpen = { onShowPayments(TxnFilter(direction = Direction.OUT)) }) }
+            item {
+                InAndNet(
+                    state,
+                    onMoneyIn = { onShowPayments(TxnFilter(direction = Direction.IN)) },
+                    onNet = { onShowPayments(TxnFilter()) },
+                )
+            }
             item {
                 CashFlowCard(state, onWeek = { week -> onShowPayments(filter.copy(week = MonthWeek(state.month, week), categories = emptySet())) })
             }
@@ -136,7 +145,7 @@ fun HomeScreen(
                 }
             }
             if (!recurring?.active.isNullOrEmpty()) {
-                item { RecurringCard(recurring!!, onOpen = onOpenRecurring) }
+                item { RecurringCard(recurring, onOpen = onOpenRecurring) }
             }
             // One unknown account is nothing to tell apart.
             if (state.accounts.any { it.account != null }) {
@@ -165,40 +174,63 @@ fun MonthChips(month: YearMonth, onMonthChange: (YearMonth) -> Unit) {
         state = list,
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(top = 10.dp),
+        // Each chip reserves a 48dp touch area around its 32dp pill, so the row needs 8dp less above it.
+        modifier = Modifier.padding(top = 2.dp),
     ) {
         items(shown, key = { it.toString() }) { m -> MonthPill(m.chipLabel(), selected = m == month, onClick = { onMonthChange(m) }) }
     }
 }
 
+/** The month's spending, which opens the payments it adds up. A big amount shrinks to fit rather than clip. */
 @Composable
-private fun SpentHero(state: MonthState) {
+private fun SpentHero(state: MonthState, scanning: Boolean, onOpen: () -> Unit) {
     val spent = formatRupees(state.totals.spentPaise)
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 26.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            "Spent in ${state.month.monthName()}".uppercase(),
-            style = textStyle(11.0, FontWeight.SemiBold, tracking = 1.4),
-            color = Lekhya.Text4,
-        )
+    Column(
+        Modifier
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClickLabel = "Show the payments", onClick = onOpen)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "Spent in ${state.month.monthName()}".uppercase(),
+                style = textStyle(11.0, FontWeight.SemiBold, tracking = 1.4),
+                color = Lekhya.Text4,
+            )
+            Icon(LekhyaIcons.ChevronRight, null, Modifier.size(16.dp), tint = Lekhya.Chevron)
+        }
         Text(
             buildAnnotatedString {
                 append(spent.dropLast(3))
-                withStyle(SpanStyle(fontSize = 24.sp, color = Lekhya.Dim, letterSpacing = (-0.5 / 24).em)) { append(spent.takeLast(3)) }
+                // In em, so the paise shrink with the amount.
+                withStyle(SpanStyle(fontSize = 0.48.em, color = Lekhya.Text4, letterSpacing = (-0.5 / 24).em)) { append(spent.takeLast(3)) }
             },
             style = moneyStyle(50.0, 56.0, -2.0),
             color = Lekhya.Text,
             maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 30.sp, maxFontSize = 50.sp, stepSize = 2.sp),
         )
-        deltaLine(state)?.let { Text(it, style = textStyle(13.0), color = Lekhya.Text3) }
+        deltaLine(state, scanning)?.let { Text(it, style = textStyle(13.0), color = Lekhya.Text3) }
     }
 }
 
-/** How the month compares with the one before: "₹2,340 under September, 9 days in", "₹1,200 over August". */
-private fun deltaLine(state: MonthState, today: LocalDate = LocalDate.now()): String? {
+/**
+ * How the month compares with the one before: "₹2,340 under September, 9 days in", "₹1,200 over August". With no
+ * payments yet it says why, even in the first month Lekhya has.
+ */
+private fun deltaLine(state: MonthState, scanning: Boolean, today: LocalDate = LocalDate.now()): String? {
+    val current = state.month == YearMonth.from(today)
+    if (state.payments.isEmpty()) {
+        return when {
+            scanning -> "Your payments appear here as Lekhya reads your messages."
+            current -> "No payments read this month yet"
+            else -> "No payments read for this month"
+        }
+    }
     val before = state.previousSpentPaise ?: return null
     val previous = state.month.minusMonths(1).monthName()
-    val current = state.month == YearMonth.from(today)
-    if (state.payments.isEmpty()) return if (current) "No payments read this month yet" else "No payments read for this month"
     if (before == 0L) return null
     val diff = state.totals.spentPaise - before
     return when {
@@ -211,21 +243,29 @@ private fun deltaLine(state: MonthState, today: LocalDate = LocalDate.now()): St
 }
 
 @Composable
-private fun InAndNet(state: MonthState) {
+private fun InAndNet(state: MonthState, onMoneyIn: () -> Unit, onNet: () -> Unit) {
     val net = state.totals.receivedPaise - state.totals.spentPaise
-    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SmallTotal("Money in", formatRupees(state.totals.receivedPaise), Lekhya.MoneyIn, Modifier.weight(1f))
-        SmallTotal("Net", (if (net >= 0) "+" else "−") + formatRupees(abs(net)), Lekhya.Text, Modifier.weight(1f))
+    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallTotal("Money in", formatRupees(state.totals.receivedPaise), Lekhya.MoneyIn, onMoneyIn, Modifier.weight(1f))
+        SmallTotal("Net", (if (net >= 0) "+" else "−") + formatRupees(abs(net)), Lekhya.Text, onNet, Modifier.weight(1f))
     }
 }
 
+/** A total in a panel, which opens the payments it adds up. */
 @Composable
-private fun SmallTotal(label: String, amount: String, amountColor: Color, modifier: Modifier) {
+private fun SmallTotal(label: String, amount: String, amountColor: Color, onOpen: () -> Unit, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Lekhya.Panel).padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Lekhya.Panel)
+            .clickable(role = Role.Button, onClickLabel = "Show the payments", onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, style = textStyle(12.0), color = Lekhya.Text3)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = textStyle(12.0), color = Lekhya.Text3)
+            Icon(LekhyaIcons.ChevronRight, null, Modifier.size(16.dp), tint = Lekhya.Chevron)
+        }
         Text(amount, style = moneyStyle(20.0, 26.0), color = amountColor, maxLines = 1)
     }
 }
@@ -277,7 +317,7 @@ private fun CashFlowCard(state: MonthState, onWeek: (Int) -> Unit) {
         Modifier
             .padding(start = 16.dp, end = 16.dp, top = 8.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(Lekhya.Panel)
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
     ) {
@@ -376,7 +416,6 @@ private fun SpendingByCategory(rows: List<CategorySpend>, spentPaise: Long, onCa
     // The rest gather in one row, so the rows always add up to Spent. One left over shows as itself.
     val top = if (sorted.size <= SHOWN_CATEGORIES + 1) sorted else sorted.take(SHOWN_CATEGORIES)
     val rest = sorted.drop(top.size)
-    val biggest = top.firstOrNull()?.paise?.coerceAtLeast(1) ?: 1
     fun idOf(row: CategorySpend) = row.category?.id ?: CategoryFilter.UNCATEGORIZED
     val onCategory = { id: Long -> onCategories(setOf(id)) }
     // The categories opened into their subcategories, by id.
@@ -391,9 +430,8 @@ private fun SpendingByCategory(rows: List<CategorySpend>, spentPaise: Long, onCa
                 glyph = { CategoryGlyph(category, 19.dp) },
                 name = category?.shortName ?: "Uncategorized",
                 paise = row.paise,
-                share = row.paise.toFloat() / biggest,
+                share = shareOf(row.paise, spentPaise),
                 percent = percentOf(row.paise, spentPaise),
-                color = category?.let { Color(it.color) } ?: Lekhya.Text4,
                 // A category with subcategories opens into them; one without shows its payments.
                 trailing = if (row.children.isEmpty()) LekhyaIcons.ChevronRight else if (opened) LekhyaIcons.KeyboardArrowUp else LekhyaIcons.KeyboardArrowDown,
                 trailingLabel = if (row.children.isEmpty()) null else if (opened) "Hide subcategories" else "Show subcategories",
@@ -406,12 +444,12 @@ private fun SpendingByCategory(rows: List<CategorySpend>, spentPaise: Long, onCa
                         glyph = { CategoryGlyph(sub, 16.dp) },
                         name = if (child.direct) "Not in a subcategory" else sub?.shortName.orEmpty(),
                         paise = child.paise,
-                        share = child.paise.toFloat() / row.paise.coerceAtLeast(1),
+                        share = shareOf(child.paise, row.paise),
                         percent = percentOf(child.paise, row.paise),
-                        color = sub?.let { Color(it.color) } ?: Lekhya.Text4,
-                        trailing = LekhyaIcons.ChevronRight,
                         indent = true,
-                        onClick = { sub?.let { onCategory(it.id) } },
+                        // The list a category opens holds its subcategories too, so the payments in none of them
+                        // have no list of their own: "All … payments" below shows them with the rest.
+                        onClick = if (child.direct) null else sub?.let { { onCategory(it.id) } },
                     )
                 }
                 AllPaymentsLink("All ${category?.shortName} payments", onClick = { onCategory(id) })
@@ -424,10 +462,8 @@ private fun SpendingByCategory(rows: List<CategorySpend>, spentPaise: Long, onCa
                 name = "${rest.size} more categories",
                 caption = rest.joinToString(", ") { it.category?.shortName ?: "Uncategorized" },
                 paise = restPaise,
-                share = restPaise.toFloat() / biggest,
+                share = shareOf(restPaise, spentPaise),
                 percent = percentOf(restPaise, spentPaise),
-                color = Lekhya.Text3,
-                trailing = LekhyaIcons.ChevronRight,
                 onClick = { onCategories(rest.map(::idOf).toSet()) },
             )
         }
@@ -440,9 +476,9 @@ private const val SHOWN_CATEGORIES = 6
 /** Spending per account this month, the most spent first, with the account's money in beside it when any. */
 @Composable
 private fun SpendingByAccount(rows: List<AccountSpend>, spentPaise: Long, onAccount: (String) -> Unit, onManage: () -> Unit) {
-    val biggest = rows.maxOfOrNull { it.spentPaise }?.coerceAtLeast(1) ?: 1
     HomeCard {
-        Row(Modifier.padding(start = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The Names button's 48dp touch area sets this header's height.
+        Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Spending by account", Modifier.weight(1f), style = textStyle(15.0, FontWeight.SemiBold), color = Lekhya.Text)
             PillButton("Names", onClick = onManage, style = PillStyle.OUTLINED, icon = LekhyaIcons.Edit)
         }
@@ -458,10 +494,8 @@ private fun SpendingByAccount(rows: List<AccountSpend>, spentPaise: Long, onAcco
                     row.receivedPaise.takeIf { it > 0 }?.let { "${formatWholeRupees(it)} in" },
                 ).joinToString(" · ").ifEmpty { null },
                 paise = row.spentPaise,
-                share = row.spentPaise.toFloat() / biggest,
+                share = shareOf(row.spentPaise, spentPaise),
                 percent = percentOf(row.spentPaise, spentPaise),
-                color = Lekhya.Text3,
-                trailing = LekhyaIcons.ChevronRight,
                 onClick = { onAccount(row.account?.text ?: TxnFilter.UNKNOWN_ACCOUNT) },
             )
         }
@@ -472,7 +506,7 @@ private fun SpendingByAccount(rows: List<AccountSpend>, spentPaise: Long, onAcco
 @Composable
 private fun RecurringCard(overview: RecurringOverview, onOpen: () -> Unit) {
     HomeCard(Modifier.clickable(onClick = onOpen)) {
-        Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 8.dp, end = 8.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Recurring", style = textStyle(15.0, FontWeight.SemiBold), color = Lekhya.Text)
                 Text(
@@ -509,24 +543,25 @@ private fun HomeCard(modifier: Modifier = Modifier, content: @Composable () -> U
         Modifier
             .padding(start = 16.dp, end = 16.dp, top = 8.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(Lekhya.Panel)
             .then(modifier)
-            .padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 8.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
     ) { content() }
 }
 
 @Composable
 private fun CardHeader(title: String, detail: String) {
-    Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 8.dp, end = 8.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = textStyle(15.0, FontWeight.SemiBold), color = Lekhya.Text)
         Text(detail, style = textStyle(12.0), color = Lekhya.Text4)
     }
 }
 
 /**
- * One row of a breakdown: a glyph, the name (with a [caption] under it), the amount, and a bar of [share] of the
- * biggest row with [percent] beside it. An [indent]ed row is a subcategory under its parent.
+ * One row of a breakdown: a glyph, the name (with a [caption] under it), the amount, and a neutral bar of [share] of
+ * the whole with the same share as [percent] beside it. An [indent]ed row is a subcategory under its parent. A row
+ * with no [onClick] opens nothing and shows no chevron.
  */
 @Composable
 private fun BreakdownRow(
@@ -535,10 +570,9 @@ private fun BreakdownRow(
     paise: Long,
     share: Float,
     percent: String,
-    color: Color,
-    trailing: ImageVector,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     caption: String? = null,
+    trailing: ImageVector = LekhyaIcons.ChevronRight,
     trailingLabel: String? = null,
     indent: Boolean = false,
 ) {
@@ -547,7 +581,7 @@ private fun BreakdownRow(
             .fillMaxWidth()
             .padding(start = if (indent) 24.dp else 0.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -570,12 +604,12 @@ private fun BreakdownRow(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f).height(4.dp).background(Lekhya.Border, RoundedCornerShape(2.dp))) {
-                    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(4.dp).background(color, RoundedCornerShape(2.dp)))
+                    Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(4.dp).background(Lekhya.Text3, RoundedCornerShape(2.dp)))
                 }
                 Text(percent, Modifier.width(30.dp), style = textStyle(11.0), color = Lekhya.Text4, textAlign = TextAlign.End)
             }
         }
-        Icon(trailing, trailingLabel, Modifier.size(18.dp), tint = Lekhya.Chevron)
+        if (onClick != null) Icon(trailing, trailingLabel, Modifier.size(18.dp), tint = Lekhya.Chevron) else Spacer(Modifier.width(18.dp))
     }
 }
 
@@ -592,10 +626,16 @@ private fun AllPaymentsLink(label: String, onClick: () -> Unit) {
     }
 }
 
+/** [part] as a share of [whole], for a bar; nothing when there is no whole. */
+private fun shareOf(part: Long, whole: Long): Float = if (whole > 0) part.toFloat() / whole else 0f
+
 /** [part] as a whole percent of [whole]: "12%"; empty when there is no whole. */
 private fun percentOf(part: Long, whole: Long): String = if (whole > 0) "${Math.round(part * 100.0 / whole)}%" else ""
 
-/** The inbox scan's progress or failure, the live capture warning and the one-time notification offer. */
+/**
+ * One banner at most, the most pressing first: the inbox scan's progress or failure, then the live capture warning,
+ * then the one-time notification offer. So there is never more than one lavender action above the month.
+ */
 @Composable
 private fun HomeBanners(
     scanState: ScanState,
@@ -606,9 +646,9 @@ private fun HomeBanners(
     onTurnOnNotifications: () -> Unit,
     onNotNowNotifications: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        when (scanState) {
-            ScanState.Running, ScanState.Reparsing -> Panel(Modifier.padding(top = 12.dp), radius = 16.dp, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        when {
+            scanState.busy -> Panel(Modifier.padding(top = 12.dp), radius = 16.dp, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
                 Text(
                     if (scanState == ScanState.Running) "Reading your bank messages…" else "Updating your payments…",
                     style = textStyle(12.5, lineHeight = 17.0),
@@ -616,23 +656,26 @@ private fun HomeBanners(
                 )
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = Lekhya.Accent, trackColor = Lekhya.Border)
             }
-            is ScanState.Failed -> Panel(Modifier.padding(top = 12.dp), radius = 16.dp, padding = PaddingValues(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(scanState.message, Modifier.weight(1f), style = textStyle(12.5, lineHeight = 17.0), color = Lekhya.Error)
-                    PillButton("Try again", onRetryScan, style = PillStyle.RAISED)
-                }
+            scanState is ScanState.Failed -> BannerWithAction(scanState.message, Lekhya.Error) {
+                PillButton("Try again", onRetryScan, style = PillStyle.RAISED)
             }
-            else -> Unit
-        }
-        if (liveCaptureOff) {
-            Panel(Modifier.padding(top = 12.dp), radius = 16.dp, padding = PaddingValues(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("New messages aren't caught live until SMS receive is allowed.", Modifier.weight(1f), style = textStyle(12.5), color = Lekhya.Text3)
-                    PillButton("Allow", onAllowLiveCapture, style = PillStyle.ACCENT)
-                }
+            liveCaptureOff -> BannerWithAction("Allow SMS access so new payments are added as they arrive.", Lekhya.Text3) {
+                PillButton("Allow", onAllowLiveCapture, style = PillStyle.ACCENT)
             }
+            notifications.offer -> NotificationOffer(onTurnOn = onTurnOnNotifications, onNotNow = onNotNowNotifications)
         }
-        if (notifications.offer) NotificationOffer(onTurnOn = onTurnOnNotifications, onNotNow = onNotNowNotifications)
+    }
+}
+
+/** A banner: a sentence and the one button that acts on it. */
+@Composable
+private fun BannerWithAction(text: String, color: Color, action: @Composable () -> Unit) {
+    // The button reserves a 48dp touch area, so the panel needs less padding of its own.
+    Panel(Modifier.padding(top = 12.dp), radius = 16.dp, padding = PaddingValues(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text, Modifier.weight(1f).padding(vertical = 8.dp), style = textStyle(12.5, lineHeight = 17.0), color = color)
+            action()
+        }
     }
 }
 

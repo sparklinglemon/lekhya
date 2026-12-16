@@ -29,7 +29,8 @@ private const val WHAT_IT_DOES =
 /** The one-time offer on Home. */
 @Composable
 fun NotificationOffer(onTurnOn: () -> Unit, onNotNow: () -> Unit) {
-    Panel(Modifier.padding(top = 12.dp), radius = 16.dp, padding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+    // The buttons reserve 48dp touch areas, so the panel and their row need 8dp less padding.
+    Panel(Modifier.padding(top = 12.dp), radius = 16.dp, padding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LineIconTile(LekhyaIcons.Notifications)
             Column(Modifier.weight(1f)) {
@@ -37,7 +38,7 @@ fun NotificationOffer(onTurnOn: () -> Unit, onNotNow: () -> Unit) {
                 Text("“Spent ₹600.00 at Neha”, instead of the bank's SMS alert", style = textStyle(12.0), color = Lekhya.Text4)
             }
         }
-        Row(Modifier.padding(top = 12.dp).align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = 4.dp).align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("Not now", onClick = onNotNow, style = PillStyle.OUTLINED)
             PillButton("Turn on", onClick = onTurnOn, style = PillStyle.ACCENT)
         }
