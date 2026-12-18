@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Fails unless a built APK's manifest asks for exactly what Lekhya needs, and nothing that could let data out.
+"""Fails unless a built APK's manifest asks for exactly what Lekhya needs, and nothing more.
 
 Guarantees, read from the packaged AndroidManifest.xml with aapt2:
-  - The permissions are exactly READ_SMS, RECEIVE_SMS, POST_NOTIFICATIONS and the app's own
+  - The permissions are exactly READ_SMS, RECEIVE_SMS, POST_NOTIFICATIONS, INTERNET (for reading bank emails over
+    IMAP; scripts/check-dex.py confines its use to the mail package) and the app's own
     DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (added by androidx.core), declared signature-level. Any other
-    permission fails: INTERNET, SEND_SMS, Bluetooth, nearby Wi-Fi, contacts, and so on.
+    permission fails: ACCESS_NETWORK_STATE, SEND_SMS, Bluetooth, nearby Wi-Fi, contacts, and so on.
   - There is no sharedUserId, which would let the app share another app's user id and its permissions.
   - The exported components are exactly the ones below, each guarded by the same permission as now. A new
     exported component, or one whose guard changed, fails.
@@ -28,6 +29,7 @@ EXPECTED_PERMISSIONS = {
     "uses-permission: name='android.permission.READ_SMS'",
     "uses-permission: name='android.permission.RECEIVE_SMS'",
     "uses-permission: name='android.permission.POST_NOTIFICATIONS'",
+    "uses-permission: name='android.permission.INTERNET'",
     f"permission: {PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
     f"uses-permission: name='{PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'",
 }

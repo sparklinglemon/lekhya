@@ -57,9 +57,14 @@ dex() { # dex --code|--classes <dexdump file>
 # --- check-manifest.py ---
 expect pass "manifest: good" manifest "$fx/permissions-good.txt" "$fx/xmltree-good.txt"
 
-cp "$fx/permissions-good.txt" "$work/p-internet.txt"
-echo "uses-permission: name='android.permission.INTERNET'" >> "$work/p-internet.txt"
-expect fail "manifest: INTERNET added" manifest "$work/p-internet.txt" "$fx/xmltree-good.txt"
+for extra in ACCESS_NETWORK_STATE BLUETOOTH_CONNECT SEND_SMS READ_CONTACTS; do
+  cp "$fx/permissions-good.txt" "$work/p-extra.txt"
+  echo "uses-permission: name='android.permission.$extra'" >> "$work/p-extra.txt"
+  expect fail "manifest: $extra added" manifest "$work/p-extra.txt" "$fx/xmltree-good.txt"
+done
+
+grep -v 'android.permission.INTERNET' "$fx/permissions-good.txt" > "$work/p-no-internet.txt"
+expect fail "manifest: INTERNET dropped (the mail reader needs it)" manifest "$work/p-no-internet.txt" "$fx/xmltree-good.txt"
 
 grep -v 'POST_NOTIFICATIONS' "$fx/permissions-good.txt" > "$work/p-dropped.txt"
 expect fail "manifest: permission dropped" manifest "$work/p-dropped.txt" "$fx/xmltree-good.txt"
@@ -100,6 +105,49 @@ for ref in 'Ljava/net/URL;.openStream:()V' \
   } > "$work/d-bad.txt"
   expect fail "dex code: Lekhya class references ${ref%%.*}" dex --code "$work/d-bad.txt"
 done
+
+# The mail reader may open a TLS socket and check the certificate the system's way; nothing else.
+mail_class() { # mail_class <class descriptor> <reference>...
+  { cat "$fx/dexdump-good.txt"
+    echo "Class #3            -"
+    echo "  Class descriptor  : '$1'"
+    shift
+    for ref in "$@"; do echo "      0000: invoke-static {v0}, $ref"; done
+  } > "$work/d-mail.txt"
+}
+mail_class 'Ldev/sprklmn/lekhya/mail/MailServer;' \
+  'Ljavax/net/ssl/SSLSocketFactory;.getDefault:()Ljavax/net/SocketFactory;' \
+  'Ljava/net/Socket;.connect:(Ljava/net/SocketAddress;I)V' \
+  'Ljava/net/InetSocketAddress;.<init>:(Ljava/lang/String;I)V' \
+  'Ljavax/net/ssl/SSLSocket;.startHandshake:()V' \
+  'Ljavax/net/ssl/SSLParameters;.setServerNames:(Ljava/util/List;)V' \
+  'Ljavax/net/ssl/HttpsURLConnection;.getDefaultHostnameVerifier:()Ljavax/net/ssl/HostnameVerifier;'
+expect pass "dex code: mail reader opens a verified TLS socket" dex --code "$work/d-mail.txt"
+
+for ref in 'Ljava/net/URL;.openStream:()V' \
+           'Ljava/net/HttpURLConnection;.connect:()V' \
+           'Lokhttp3/OkHttpClient;.<init>:()V' \
+           'Ljavax/net/ssl/HttpsURLConnection;.connect:()V' \
+           'Ljava/net/DatagramSocket;.<init>:()V' \
+           'Ljava/net/ServerSocket;.<init>:()V' \
+           'Ljava/net/Socket;.<init>:()V' \
+           'Ljavax/net/SocketFactory;.getDefault:()Ljavax/net/SocketFactory;' \
+           'Ljavax/net/ssl/SSLContext;.getInstance:(Ljava/lang/String;)Ljavax/net/ssl/SSLContext;' \
+           'Ljavax/net/ssl/X509TrustManager;.checkServerTrusted:()V' \
+           'Landroid/net/ConnectivityManager;.getActiveNetwork:()V' \
+           'Landroid/webkit/WebView;.loadUrl:(Ljava/lang/String;)V' \
+           'Ldalvik/system/DexClassLoader;.<init>:()V'; do
+  mail_class 'Ldev/sprklmn/lekhya/mail/Bad;' "$ref"
+  expect fail "dex code: mail reader references ${ref%%.*}" dex --code "$work/d-mail.txt"
+done
+
+# Only the mail package is exempt: not a neighbour with a similar name, and not the rest of Lekhya.
+mail_class 'Ldev/sprklmn/lekhya/mailer/Bad;' 'Ljavax/net/ssl/SSLSocketFactory;.getDefault:()Ljavax/net/SocketFactory;'
+expect fail "dex code: a package named like mail is not the mail reader" dex --code "$work/d-mail.txt"
+mail_class 'Ldev/sprklmn/lekhya/data/Bad;' 'Ljavax/net/ssl/SSLSocketFactory;.getDefault:()Ljavax/net/SocketFactory;'
+expect fail "dex code: a TLS socket outside the mail reader" dex --code "$work/d-mail.txt"
+mail_class 'Ldev/sprklmn/lekhya/ui/Bad;' 'Ljava/net/Socket;.connect:(Ljava/net/SocketAddress;I)V'
+expect fail "dex code: a socket outside the mail reader" dex --code "$work/d-mail.txt"
 
 {
   cat "$fx/dexdump-good.txt"

@@ -6,7 +6,9 @@ Guidance for agents working in this repository. User-facing behaviour is in READ
 
 Lekhya is an Android app (Kotlin, `minSdk` 26, package `dev.sprklmn.lekhya`). It reads the SMS
 alerts that Indian banks send, turns them into transactions, and totals spending and income per
-month. All data stays on the device. The app has no network permission and must not gain one.
+month. All data stays on the device. The app is gaining bank email reading, because banks no longer send an
+SMS for small payments. Its only network use is a TLS connection to the user's IMAP server, in the `mail/`
+package. There is no Lekhya server, and none may be added.
 
 ## Module map
 
@@ -20,6 +22,8 @@ All code is under `app/src/main/java/dev/sprklmn/lekhya/`.
   (`MoneyBack*.kt`, `RefundLedger.kt`, `Groups.kt`), accounts (`Accounts.kt`), recurring
   payments (`Recurring.kt`), CSV export, and money helpers (`Money.kt`).
 - `sms/`: inbox scan and live SMS receiver.
+- `mail/`: the only package allowed to use the network. An IMAP client over TLS (`MailServer`, `ImapSession`,
+  `ImapWire`) and a message reader that turns an email into plain text (`MailText`). Plain Kotlin with no UI.
 - `notify/`: payment notifications and dismissal of the SMS app's notifications.
 - `categorize/`: category guesses, rules and the resolver.
 - `ui/`: screens and `MainViewModel.kt`.
@@ -71,9 +75,21 @@ re-parses and duplicate merges. Never write a user choice onto a parsed transact
 
 ## Invariants
 
-- The release manifest may request only `READ_SMS`, `RECEIVE_SMS` and `POST_NOTIFICATIONS`,
-  plus the AndroidX signature permission. Do not add networking libraries or web views. CI runs
-  `scripts/check-manifest.py`, `scripts/check-dex.py` and `scripts/check-dependencies.sh`.
+- The release manifest may request only `READ_SMS`, `RECEIVE_SMS`, `POST_NOTIFICATIONS` and `INTERNET`, plus the
+  AndroidX signature permission. `INTERNET` exists for the mail reader and nothing else. Keep
+  `ACCESS_NETWORK_STATE` removed.
+- Only classes in `dev.sprklmn.lekhya.mail` may touch the network. Everything else must not reference `java.net`,
+  `javax.net` or `android.net`. Inside `mail/`, use only a TLS client socket on port 993: no HTTP or URL
+  client, no server or datagram socket, no `TrustManager` or `SSLContext` override, and no plain-text or
+  STARTTLS fallback. Keep the certificate and host name checks in `MailServer.connect`.
+- Do not add networking libraries, web views or analytics. A mail library is not needed: the IMAP client is
+  small and written here. CI runs `scripts/check-manifest.py`, `scripts/check-dex.py` and
+  `scripts/check-dependencies.sh`, and `scripts/tests/run.sh` proves each guard fails on a crafted violation.
+  Change guards and their self-tests in the same pull request as any change to these rules.
+- Mail credentials: store the app password only encrypted with the Android Keystore. Never put it in Room,
+  preferences, logs, exception messages, CSV or backups. `MailException` messages must carry no mail content.
+- Ask the server only for what is needed: search by sender, folder and date, fetch with `BODY.PEEK`, and open
+  folders read-only (`EXAMINE`). Never change a flag on, move or delete a message.
 - Release builds run R8 (shrinking and optimization) with `-dontobfuscate`. Keep names readable:
   `check-dex.py --classes` tells libraries apart by package name. R8 inlines library code into Lekhya's
   classes, so `check-dex.py --code` reads the debug APK, which holds the same code before R8.

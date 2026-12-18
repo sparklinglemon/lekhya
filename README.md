@@ -1,6 +1,6 @@
 # Lekhya
 
-Lekhya is an Android app. It reads the payment SMS messages from Indian banks. It adds the payments for each month. All data stays on the phone.
+Lekhya is an Android app. It reads the payment SMS messages from Indian banks. It adds the payments for each month. All data stays on the phone. Banks no longer send an SMS for small payments, so Lekhya is learning to read the bank emails too. That work is in beta and is not switched on yet.
 
 This is Phase 1. Lekhya reads the bank SMS messages, removes duplicates, and shows the monthly total. It includes a debug screen and a CSV export.
 
@@ -26,13 +26,18 @@ Lekhya uses a dark theme only.
 
 ## Privacy
 
-- Lekhya has no internet permission. The build removes network permissions, even when a library requests them.
+- Lekhya asks for the internet permission for one reason: to read bank emails over IMAP. Email reading is not switched on yet, so this build makes no network connection.
+- When email reading is on, Lekhya opens a TLS connection (port 993, no plain-text fallback) to the mail server you set up, and to no other host. It has no server of its own and sends nothing anywhere else.
+- It will ask the mail server only for messages from the bank senders and the folder you choose. It will not download other mail, and it will not change or delete any message.
+- It trusts only the certificates of the phone's system certificate authorities, and checks the server's certificate before it sends your password.
+- Use an app password for your mail account, not your main password. Lekhya will store it encrypted with the phone's Android Keystore, and never in the database, a log, or a CSV file.
+- Only the code in the mail package can open a connection. The build removes the network-state permission, and no web view, HTTP client or analytics library is in the app.
 - Lekhya stores all data in its private database on the phone.
 - Android backup and device-to-device transfer are off.
 - Lekhya reads only bank senders. It does not store personal messages.
 - Lekhya does not read your contacts.
 - A CSV file leaves the phone only when you save or share it.
-- CI checks each release APK against these rules.
+- CI checks each release against these rules: the permission list, the exported components, which code can reach the network, and the list of libraries.
 
 ## Install
 

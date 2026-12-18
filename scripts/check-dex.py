@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Fails if Lekhya's own code could reach the network, or if unexpected code ships in the APK.
+"""Fails if Lekhya's own code could reach the network outside its mail reader, or if unexpected code ships.
 
 Two checks, read from an APK's DEX files with dexdump. Each takes its own APK:
 
-  --code DEBUG_APK      No class of Lekhya's own (dev.sprklmn.*) references networking (java.net, javax.net,
+  --code DEBUG_APK      Only classes in the mail package (dev.sprklmn.lekhya.mail) may open a connection: a TLS
+                        socket to the IMAP server the user set up. Even there, HTTP and URL clients, plain, server
+                        or datagram sockets, trust or key overrides and android.net are forbidden.
+                        No other class of Lekhya's own (dev.sprklmn.*) references networking (java.net, javax.net,
                         android.net other than Uri, socket channels, Bluetooth, NFC, SmsManager), web views or
                         browser tabs, the download manager, dynamic code loading (dalvik.system, System.load),
                         process execution (Runtime.exec, ProcessBuilder), reflection by class name (Class.forName,
@@ -22,7 +25,8 @@ Two checks, read from an APK's DEX files with dexdump. Each takes its own APK:
                         NoClassDefFoundError) are allowed by that shape, never by name.
 
 The library code itself is not checked call by call: AndroidX ships dormant compat helpers for sockets and
-connectivity. Without the INTERNET permission (scripts/check-manifest.py) Android blocks them anyway.
+connectivity, and nothing of Lekhya's calls them. The namespace check keeps out any library that brings its own
+network client, and scripts/check-manifest.py keeps INTERNET the only network permission.
 
 Usage: scripts/check-dex.py --code path/to/app-debug.apk
        scripts/check-dex.py --classes path/to/app-release.apk
@@ -52,6 +56,24 @@ FORBIDDEN = {
                    r"Landroidx/compose/ui/platform/\w*UriHandler|Landroidx/compose/ui/text/LinkAnnotation\$Url",
     # androidx.core's String.toUri() is Uri.parse under another name; Intent.parseUri builds an intent from one.
     "Uri.parse": r"Landroid/net/Uri;\.parse:|Landroidx/core/net/UriKt;\.toUri|Landroid/content/Intent;\.parseUri",
+}
+
+# The mail reader: the only first-party code that may open a connection, and only a TLS client socket.
+MAIL_PACKAGE = FIRST_PARTY + "lekhya/mail/"
+
+# Rules for the mail reader in place of "networking" above. It speaks IMAP over a TLS socket and nothing else, and
+# it may not replace the system's certificate checks.
+MAIL_FORBIDDEN = {
+    "HTTP or URL client": r"Ljava/net/(URL|URI|URLConnection|HttpURLConnection|HttpCookie|CookieHandler|"
+                          r"ProxySelector|Authenticator);|Ljava/net/http/|Lokhttp3/|Lorg/apache/http/|"
+                          r"Ljavax/net/ssl/HttpsURLConnection;\.(?!getDefaultHostnameVerifier:)",
+    "server or datagram socket": r"Ljava/net/(ServerSocket|DatagramSocket|DatagramPacket|MulticastSocket);|"
+                                 r"Ljavax/net/ServerSocketFactory;|Ljavax/net/ssl/SSLServerSocket|"
+                                 r"Ljava/nio/channels/",
+    "plain socket": r"Ljavax/net/SocketFactory;\.getDefault|Ljava/net/Socket;\.<init>|Ljava/net/Proxy;",
+    "trust or key override": r"Ljavax/net/ssl/(TrustManager|X509TrustManager|X509ExtendedTrustManager|"
+                             r"KeyManager|SSLContext);",
+    "android.net": r"Landroid/net/",
 }
 
 # Every class must start with one of these.
@@ -133,21 +155,26 @@ def classes(apk):
 
 def check_code(apk):
     forbidden = {label: re.compile(pattern) for label, pattern in FORBIDDEN.items()}
-    first_party = 0
+    mail_rules = {label: re.compile(pattern) for label, pattern in MAIL_FORBIDDEN.items()}
+    mail_rules.update({label: pattern for label, pattern in forbidden.items() if label != "networking"})
+    first_party = mail = 0
     problems = []
     for descriptor, lines in classes(apk):
         if not descriptor.startswith(FIRST_PARTY):
             continue
         first_party += 1
-        for label, pattern in forbidden.items():
+        in_mail = descriptor.startswith(MAIL_PACKAGE)
+        mail += in_mail
+        for label, pattern in (mail_rules if in_mail else forbidden).items():
             line = next((line for line in lines if pattern.search(line)), None)
             if line is not None:
                 problems.append(f"{descriptor} references {label}: {line.split('|', 1)[-1].strip()}")
     if first_party == 0:
         problems.append(f"no class under {FIRST_PARTY}: is the package name still dev.sprklmn?")
-    print(f"{first_party} of Lekhya's own classes read.")
-    return problems, ("Lekhya's own code references no network, web, download, code-loading, process, "
-                      "reflection, ACTION_VIEW or Uri.parse API.")
+    print(f"{first_party} of Lekhya's own classes read, {mail} of them in the mail reader.")
+    return problems, ("Outside the mail reader, Lekhya's own code references no network API; the mail reader uses no "
+                      "HTTP, URL, plain, server or datagram socket or trust override; and no class references a web, "
+                      "download, code-loading, process, reflection, ACTION_VIEW or Uri.parse API.")
 
 
 def check_classes(apk):
